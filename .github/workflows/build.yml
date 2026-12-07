@@ -42,7 +42,8 @@ jobs:
         run: |
           dotnet publish src/Snapus -c Release -o out ${VERSION:+-p:Version=$VERSION}
           cp out/Snapus.exe Snapus.exe
-          ls -l Snapus.exe
+          7z a -tzip -mx=9 Snapus.zip Snapus.exe
+          ls -l Snapus.exe Snapus.zip
 
       - uses: actions/upload-artifact@v4
         with:
@@ -58,4 +59,4 @@ jobs:
         run: |
           pre=""
           [[ $VERSION == 0.* ]] && pre="--prerelease"
-          gh release create "v$VERSION" Snapus.exe --target "$GITHUB_SHA" --title "Snapus $VERSION" --generate-notes $pre
+          gh release create "v$VERSION" Snapus.exe Snapus.zip --target "$GITHUB_SHA" --title "Snapus $VERSION" --generate-notes $pre
