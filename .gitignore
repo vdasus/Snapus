@@ -1,0 +1,19 @@
+# Local only, never pushed: filled copies with internal detail, exports, scratch output.
+/temp/
+/wiki/
+
+# Passwords in plain text, kept next to the executable only.
+secrets.yaml
+secrets.sec
+
+# Build output
+bin/
+obj/
+publish/
+*.user
+.vs/
+.idea/
+TestResults/
+*.ncrunchsolution
+.NCrunch_*/
+*.ncrunchsolution.user
