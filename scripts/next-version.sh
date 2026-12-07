@@ -18,8 +18,8 @@ fi
 
 level=0 # 0 none, 1 patch, 2 minor, 3 major
 while IFS= read -r -d '' msg; do
+  msg=${msg#"${msg%%[![:space:]]*}"} # git log puts a newline after each NUL
   subject=${msg%%$'\n'*}
-  subject=${subject#"${subject%%[![:space:]]*}"}
   if [[ $subject =~ ^[a-z]+(\([^\)]*\))?!: ]] || [[ $msg == *"BREAKING CHANGE"* ]]; then
     l=3
   elif [[ $subject =~ ^feat(\([^\)]*\))?: ]]; then

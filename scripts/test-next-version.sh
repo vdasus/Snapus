@@ -30,6 +30,11 @@ check "1.2.3" "1.3.0" "feat: save"
 check "1.2.3" "1.2.4" "perf(capture): faster"
 check "1.2.3" ""      "ci: workflow" "test: more"
 check "1.2.3" ""      "feature: not conventional"
+check ""      "0.1.0" "docs: a" $'\nfeat: as git log --format=%B%x00 separates commits'
+check "0.1.0" "0.1.1" $'\n\nfix: leading blank lines'
+
+# Against this repository's own history: must not fail, whatever it prints.
+bash "$here/next-version.sh" > /dev/null
 
 [ $fail -eq 0 ] && echo "next-version: all checks passed"
 exit $fail
