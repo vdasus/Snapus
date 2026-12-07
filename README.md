@@ -1,19 +1,79 @@
 # Snapus
 
-> **Warning: early stage, not ready for use.** The project is being designed; there is no working build yet.
+> **Warning: early stage, not ready for everyday use.** This is a working prototype; expect rough edges and changes to keys and settings.
 
-Snapus is a small screen-capture utility for Windows 10/11 (x64). Press a hotkey, select an area, mark it up in place and copy the result to the clipboard or save it as PNG.
+Snapus is a small screen-capture utility for Windows 10/11 (x64). Press a hotkey, select an area, mark it up in place and copy the result to the clipboard or save it as PNG. One portable exe of about 350 KB, no installer, no network access.
 
-## Planned features
+## Use
 
-- Area selection across multiple monitors with mixed DPI.
-- Pixelation to hide sensitive data such as card numbers.
-- Text, rectangle (outline or filled), line, arrow and freeform drawing.
-- Optional coloured border around the image.
-- Clipboard copy on confirmation; save to PNG remembering the last folder.
-- Runs from the tray; single portable exe; small size and memory use.
+1. Run `Snapus.exe`. It stays in the tray; the tray tooltip and menu show the version.
+2. Press **PrintScreen** (or click the tray icon, or run `Snapus.exe` again) and drag over an area.
+3. Mark it up with the toolbar or the keys below.
+4. **Enter**, **Ctrl+Enter** or **Ctrl+C** copies the image and closes; **Ctrl+S** saves a PNG (and copies it); **Esc** cancels.
 
-Built with Rust and the Win32 API (`windows-rs`).
+On Windows 11, PrintScreen opens Snipping Tool by default. If Snapus reports the hotkey as taken, turn off *Settings > Accessibility > Keyboard > Use the Print screen key to open screen capture*, or set another `Hotkey` in `Snapus.ini`.
+
+| Key | Action |
+|-----|--------|
+| P | Pixelate (hides text such as card numbers) |
+| R / Shift+R | Rectangle / filled rectangle |
+| L | Line |
+| A | Arrow |
+| F | Freeform |
+| T | Text: click, type; Enter adds a line; Esc or a click elsewhere finishes |
+| B | Border around the image on/off |
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| Right click | Select the area again |
+
+Toolbar: a colour swatch sets the drawing colour; **Shift+click** on a swatch sets the border colour. **…** opens the system colour dialog (Shift+click: border colour). **S / M / L** set the line width and text size.
+
+The raw capture never reaches the clipboard: only the edited image does, and only when you confirm.
+
+## Settings
+
+`Snapus.ini` lives next to `Snapus.exe` when that folder is writable, otherwise in `%APPDATA%\Snapus\`. Open it from the tray menu (**Open settings**); changes apply at the next capture.
+
+| Key | Example | Meaning |
+|-----|---------|---------|
+| `Hotkey` | `Ctrl+Shift+PrintScreen` | Modifiers `Ctrl`, `Alt`, `Shift`, `Win`; key `PrintScreen`, `Pause`, `F1`-`F24`, `A`-`Z`, `0`-`9` |
+| `LastFolder` | `C:\Shots` | Folder of the last save |
+| `Color`, `CustomColor` | `#E53935` | Drawing colour, last custom colour |
+| `CustomColors` | `#FFFFFF,...` | The 16 custom colours of the colour dialog |
+| `Size` | `2` | Line width and text size: 1, 2 or 3 |
+| `Border`, `BorderColor`, `BorderWidth` | `1`, `#000000`, `2` | Border on/off, colour, width in pixels |
+
+The tray menu also has **Start with Windows** (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+
+## Build
+
+Native Windows with the MSVC toolchain (as in CI):
+
+```
+cargo test
+cargo build --release
+```
+
+Cross-build from WSL/Linux with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) on `PATH`:
+
+```
+cargo test --target x86_64-pc-windows-gnullvm
+cargo build --release --target x86_64-pc-windows-gnullvm
+```
+
+Headless check of capture, drawing, border and PNG encoding: `snapus.exe --selftest out.png`.
+
+## Versions and releases
+
+Every push to `main` runs [build.yml](.github/workflows/build.yml). It computes the next version from the [Conventional Commits](https://www.conventionalcommits.org/) since the last `v*` tag ([scripts/next-version.sh](scripts/next-version.sh)): `feat` raises the minor version, `fix`, `perf` and `refactor` the patch version, `BREAKING CHANGE` or `type!:` the major version (the minor one while the version is 0.x). It then tags the commit and publishes `Snapus.exe` as a GitHub release. Commits of other types (`docs`, `chore`, `ci`, `test`) make no release. Local builds show the `Cargo.toml` version with `-dev`.
+
+## Manual test checklist
+
+- Capture on each monitor and across two monitors with different scaling.
+- Each tool, undo/redo, text with several lines, pixelate over text.
+- Copy into Paint and into a chat app; save, then save again (opens the same folder).
+- Border on/off and colour; colour dialog keeps custom colours after a restart.
+- Hotkey taken: balloon appears; a new hotkey in `Snapus.ini` works at the next capture.
+- Second start of `Snapus.exe` opens a capture instead of a second tray icon.
 
 ## License
 

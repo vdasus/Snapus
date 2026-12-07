@@ -51,3 +51,15 @@ Use `Snapus.ini` next to the exe if it exists; otherwise create it there if the 
 ## 2026-12-07 Out of scope
 
 Settings window, object selection and moving, selection resize handles, Gaussian blur, double-headed arrow, formats other than PNG, quiet save, capture history, cloud upload, window capture, capture delay, cursor in the image, network access and telemetry.
+
+## 2026-12-07 Version from Conventional Commits in CI
+
+CI computes the next SemVer from the commits since the last `v*` tag (`scripts/next-version.sh`), passes it to the build as `SNAPUS_VERSION`, tags the commit and publishes the exe as a GitHub release (pre-release while 0.x). The version shows in the tray tooltip and menu. `Cargo.toml` is not bumped. **Why:** the user asked for an automatic SemVer version; the tag is the single source, so no release commit is needed.
+
+## 2026-12-07 Prototype rendering and toolbar details
+
+Direct2D `HwndRenderTarget` for the overlay, a software WIC render target for the exported image, DirectWrite for text; the clipboard gets `CF_DIB` and `PNG`. Border colour: Shift+click on a swatch or on "…". If pixelation fails, a filled black rectangle is drawn instead. **Why:** one drawing path for screen and export; a hidden area must never look hidden when it is not.
+
+## 2026-12-07 Local cross-build from WSL
+
+Build in WSL for `x86_64-pc-windows-gnullvm` with llvm-mingw; Zig links host build scripts. **Why:** AppLocker on this machine blocks `rustc_driver-*.dll` in the user profile, and the Windows SDK is not installed for the MSVC target. Circumventing the policy is not an option.

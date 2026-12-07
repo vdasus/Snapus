@@ -1,22 +1,29 @@
 # Snapus
 
-Small screen-capture utility for Windows 10/11 x64: hotkey, select an area, mark it up in place (pixelate, text, shapes, arrow, border), copy to the clipboard or save as PNG. Early stage: design settled, no code yet.
+Small screen-capture utility for Windows 10/11 x64: hotkey, select an area, mark it up in place (pixelate, text, shapes, arrow, border), copy to the clipboard or save as PNG. Working prototype; see the README for keys and settings.
 
 ## Build, test, run
 
-No code yet. Planned:
+On this machine (WSL; Windows-side Rust is blocked, see `docs/GOTCHAS.md`):
 
-- Build: `cargo build --release`
-- Test: `cargo test` (pure logic only; the UI is checked by a manual checklist in the README)
-- Release: GitHub Actions builds one portable exe and attaches it to GitHub Releases.
+```
+export PATH=$HOME/.cargo/bin:$HOME/opt/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin:$PATH
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=$HOME/opt/zigcc
+cargo test --target x86_64-pc-windows-gnullvm
+cargo build --release --target x86_64-pc-windows-gnullvm
+target/x86_64-pc-windows-gnullvm/release/snapus.exe --selftest 'C:\REPO\vdasus\Snapus\temp\selftest.png'
+bash scripts/test-next-version.sh
+```
+
+WSL runs the Windows test binaries directly. CI (`.github/workflows/build.yml`) builds with MSVC on `windows-latest` and releases on push to `main`; versioning is in the README.
 
 ## Environment
 
-- **Runtime / SDK**: Rust stable, target `x86_64-pc-windows-msvc`; crate `windows-rs` (Win32, Direct2D, WIC). Versions: unknown until the first `Cargo.toml`.
-- **Tools**: `cargo`; GitHub Actions for releases.
+- **Runtime / SDK**: Rust stable (1.100.1 at setup), edition 2024; `windows` and `windows-numerics` 0.101 (Win32, Direct2D, DirectWrite, WIC). CI target `x86_64-pc-windows-msvc`, local target `x86_64-pc-windows-gnullvm`; both static CRT (`.cargo/config.toml`).
+- **Tools**: in WSL: rustup in `~/.cargo`, llvm-mingw 20261202 in `~/opt` (Windows linker), Zig 0.17.1 in `~/opt` with the wrapper `~/opt/zigcc` (Linux linker for build scripts and proc-macros; WSL has no `libc6-dev`). GitHub Actions for releases; `gh` for the repo.
 - **Services**: none. The app makes no network calls.
-- **Configuration**: `Snapus.ini` next to the exe if present or if the exe folder is writable, otherwise `%APPDATA%\Snapus\Snapus.ini`. No secrets.
-- **Deploy target**: portable exe from GitHub Releases, no installer; optional autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+- **Configuration**: `Snapus.ini` next to the exe if present or if the exe folder is writable, otherwise `%APPDATA%\Snapus\Snapus.ini`. No secrets. Version: `SNAPUS_VERSION` at build time (set by CI), else `Cargo.toml` version + `-dev`.
+- **Deploy target**: portable `Snapus.exe` from GitHub Releases, no installer; optional autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
 ## Project wiki
 
