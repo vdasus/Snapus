@@ -177,9 +177,18 @@ internal static unsafe class Sys
         var d = TrayData(hwnd);
         d.uFlags = NOTIFY_ICON_DATA_FLAGS.NIF_ICON | NOTIFY_ICON_DATA_FLAGS.NIF_MESSAGE | NOTIFY_ICON_DATA_FLAGS.NIF_TIP;
         d.uCallbackMessage = WM_APP_TRAY;
-        d.hIcon = PInvoke.LoadIcon(HINSTANCE.Null, PInvoke.IDI_APPLICATION);
+        d.hIcon = TrayIcon();
         CopyWide(d.szTip.AsSpan(), $"Snapus {Program.VERSION}");
         PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_ADD, &d);
+    }
+
+    /// <summary>The exe's own icon at the small-icon size; the SDK stores ApplicationIcon as group 32512.</summary>
+    private static HICON TrayIcon()
+    {
+        const int APP_ICON_ID = 32512;
+        var h = PInvoke.LoadImage((HINSTANCE)PInvoke.GetModuleHandle((PCWSTR)null).Value, (PCWSTR)(char*)APP_ICON_ID, GDI_IMAGE_TYPE.IMAGE_ICON,
+            PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSMICON), PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYSMICON), IMAGE_FLAGS.LR_DEFAULTCOLOR);
+        return h.IsNull ? PInvoke.LoadIcon(HINSTANCE.Null, PInvoke.IDI_APPLICATION) : (HICON)h.Value;
     }
 
     public static void TrayRemove(HWND hwnd)

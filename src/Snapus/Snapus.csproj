@@ -13,6 +13,7 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>vdasus</Authors>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Snapus.ico</ApplicationIcon>
 
     <!-- NativeAOT: one native exe, no runtime, as small as possible. -->
     <PublishAot>true</PublishAot>
