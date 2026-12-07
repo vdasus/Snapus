@@ -4,6 +4,10 @@
 
 Snapus is a small screen-capture utility for Windows 10/11 (x64). Press a hotkey, select an area, mark it up in place and copy the result to the clipboard or save it as PNG. One portable exe of about 2 MB (.NET NativeAOT, no runtime needed), no installer, no network access.
 
+![Snapus: select an area, pixelate the card number, add an arrow, text and a border, copy](docs/demo.gif)
+
+*Drawn illustration of a capture, not a screen recording; rebuild it with `uv run --no-project --with Pillow python scripts/make-demo-gif.py`.*
+
 ## Use
 
 1. Run `Snapus.exe`. It stays in the tray; the tray tooltip and menu show the version.
