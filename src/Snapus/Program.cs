@@ -178,21 +178,11 @@ internal static unsafe class Program
                 Sys.SetClipboard(main, w, h, px, png);
                 CloseOverlay();
                 break;
-            case After.PickColor or After.PickBorderColor when overlay is { } o:
-                var border = after == After.PickBorderColor;
-                var picked = Sys.ChooseColor(o.Hwnd, border ? settings.BorderColor : settings.CustomColor, settings.CustomColors);
-                if (picked is { } c)
+            case After.PickColor when overlay is { } o:
+                if (Sys.ChooseColor(o.Hwnd, settings.CustomColor, settings.CustomColors) is { } c)
                 {
-                    if (border)
-                    {
-                        settings.BorderColor = c;
-                        settings.BorderOn = true;
-                    }
-                    else
-                    {
-                        settings.CustomColor = c;
-                        settings.Color = c;
-                    }
+                    settings.CustomColor = c;
+                    settings.Color = c;
                 }
                 PInvoke.InvalidateRect(o.Hwnd, (RECT?)null, false);
                 break;

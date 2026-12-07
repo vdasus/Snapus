@@ -24,15 +24,14 @@ internal sealed record Settings
     /// <summary>Index into LineWidths and TextSizes.</summary>
     public int Size { get; set; } = 1;
     public bool BorderOn { get; set; }
-    public uint BorderColor { get; set; }
     public uint BorderWidth { get; set; } = 2;
 
     public bool Equals(Settings? other) =>
         other is not null && Hotkey == other.Hotkey && LastFolder == other.LastFolder && Color == other.Color
         && CustomColor == other.CustomColor && CustomColors.SequenceEqual(other.CustomColors) && Size == other.Size
-        && BorderOn == other.BorderOn && BorderColor == other.BorderColor && BorderWidth == other.BorderWidth;
+        && BorderOn == other.BorderOn && BorderWidth == other.BorderWidth;
 
-    public override int GetHashCode() => HashCode.Combine(Hotkey, LastFolder, Color, Size, BorderOn, BorderColor, BorderWidth);
+    public override int GetHashCode() => HashCode.Combine(Hotkey, LastFolder, Color, Size, BorderOn, BorderWidth);
 
     private static uint? ParseColor(string v)
     {
@@ -73,7 +72,6 @@ internal sealed record Settings
                     break;
                 case "size" when int.TryParse(v, out var n) && n is >= 1 and <= 3: s.Size = n - 1; break;
                 case "border": s.BorderOn = ParseBool(v) ?? s.BorderOn; break;
-                case "bordercolor": s.BorderColor = ParseColor(v) ?? s.BorderColor; break;
                 case "borderwidth" when uint.TryParse(v, out var w) && w is >= 1 and <= 64: s.BorderWidth = w; break;
             }
         }
@@ -93,7 +91,6 @@ internal sealed record Settings
         sb.Append("; Line width and text size: 1, 2 or 3.\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Size={Size + 1}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Border={(BorderOn ? 1 : 0)}\r\n");
-        sb.Append(CultureInfo.InvariantCulture, $"BorderColor=#{BorderColor:X6}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"BorderWidth={BorderWidth}\r\n");
         return sb.ToString();
     }

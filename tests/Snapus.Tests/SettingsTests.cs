@@ -21,7 +21,6 @@ public sealed class SettingsTests
         s.CustomColors.Take(3).Should().Equal(1u, 2u, 0xFFFFFFu);
         s.Size.Should().Be(2);
         s.BorderOn.Should().BeTrue();
-        s.BorderColor.Should().Be(0xABCDEFu);
         s.BorderWidth.Should().Be(5u);
     }
 
@@ -47,7 +46,6 @@ public sealed class SettingsTests
             LastFolder = "D:\\" + fixture.Create<string>(),
             Size = 0,
             BorderOn = true,
-            BorderColor = 0x123456,
         };
         s.CustomColors[15] = 0x654321;
 

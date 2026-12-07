@@ -131,7 +131,7 @@ def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed
     if sel:
         im.paste(inner, sel[:2])
         if border:
-            d.rectangle([sel[0] - 3, sel[1] - 3, sel[2] + 2, sel[3] + 2], outline=(0, 0, 0), width=3)
+            d.rectangle([sel[0] - 3, sel[1] - 3, sel[2] + 2, sel[3] + 2], outline=RED, width=3)
         else:
             d.rectangle([sel[0] - 1, sel[1] - 1, sel[2], sel[3]], outline=BLUE, width=1)
         if sizing:
@@ -209,7 +209,7 @@ def main(path):
     inner = base.crop(sel)
     for op in ops:
         op(inner, sel)
-    res = Image.new("RGB", (inner.width + 6, inner.height + 6), (0, 0, 0))
+    res = Image.new("RGB", (inner.width + 6, inner.height + 6), RED)
     res.paste(inner, (3, 3))
     out = Image.new("RGB", (W, H + CAP_H), (24, 24, 24))
     out.paste(Image.new("RGB", (W, H), (0xEE, 0xEE, 0xEE)), (0, 0))

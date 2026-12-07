@@ -75,3 +75,7 @@ MSBuild writes `BuildInfo.VERSION` from `$(Version)` before compilation; CI sets
 ## 2026-12-07 Full collection after the overlay closes
 
 `GC.Collect()` runs after the overlay window is destroyed. **Why:** the screen copy is 16 MB or more on the large object heap; without a collection the idle process kept it until the next capture.
+
+## 2026-12-07 Border takes the drawing colour
+
+The border is drawn in the current drawing colour; the separate border colour (Shift+click on a swatch, `BorderColor` in `Snapus.ini`) is removed. An old `BorderColor` line in the ini is ignored. **Why:** users set a colour and saw the border stay black, because only Shift+click changed it; one colour is what users expect.

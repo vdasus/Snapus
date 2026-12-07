@@ -8,7 +8,7 @@ using Windows.Win32.UI.Input.KeyboardAndMouse;
 namespace Snapus;
 
 /// <summary>What the caller must do after an overlay event.</summary>
-internal enum After { Nothing, Close, Copy, Save, PickColor, PickBorderColor }
+internal enum After { Nothing, Close, Copy, Save, PickColor }
 
 /// <summary>The capture overlay: frozen screen, area selection, in-place editing and the toolbar.</summary>
 internal sealed unsafe class Overlay : IDisposable
@@ -133,16 +133,13 @@ internal sealed unsafe class Overlay : IDisposable
     private After ClickButton(Btn b, Settings s)
     {
         CommitText();
-        var shift = KeyDown(VIRTUAL_KEY.VK_SHIFT);
         switch (b.Kind)
         {
             case BtnKind.Tool: tool = b.Tool; break;
             case BtnKind.Border: s.BorderOn = !s.BorderOn; break;
-            case BtnKind.Color when shift: s.BorderColor = b.Color; s.BorderOn = true; break;
             case BtnKind.Color: s.Color = b.Color; break;
-            case BtnKind.Custom when shift: s.BorderColor = s.CustomColor; s.BorderOn = true; break;
             case BtnKind.Custom: s.Color = s.CustomColor; break;
-            case BtnKind.Pick: return shift ? After.PickBorderColor : After.PickColor;
+            case BtnKind.Pick: return After.PickColor;
             case BtnKind.Size: s.Size = b.Size; break;
             case BtnKind.Undo: Undo(); break;
             case BtnKind.Save: return After.Save;
@@ -399,7 +396,7 @@ internal sealed unsafe class Overlay : IDisposable
                 if (s.BorderOn && anchor is null)
                 {
                     var h = s.BorderWidth / 2f;
-                    sb->SetColor(Gfx.ColorF(s.BorderColor, 1f));
+                    sb->SetColor(Gfx.ColorF(s.Color, 1f));
                     var br = Gfx.RectF(l - h, t - h, rr + h, b + h);
                     rt->DrawRectangle(&br, brush, s.BorderWidth, null);
                 }
@@ -447,7 +444,7 @@ internal sealed unsafe class Overlay : IDisposable
                 sb->SetColor(Gfx.ColorF(c, 1f));
                 var inner = Gfx.RectF(f.left + 2f, f.top + 2f, f.right - 2f, f.bottom - 2f);
                 rt->FillRectangle(&inner, brush);
-                uint ring = c == s.Color ? 0xFFFFFFu : c == s.BorderColor && s.BorderOn ? 0x1E88E5u : 0x606060u;
+                uint ring = c == s.Color ? 0xFFFFFFu : 0x606060u;
                 sb->SetColor(Gfx.ColorF(ring, 1f));
                 var outer = Gfx.RectF(f.left + 1f, f.top + 1f, f.right - 1f, f.bottom - 1f);
                 rt->DrawRectangle(&outer, brush, ring == 0x606060 ? 1f : 2f, null);
@@ -500,6 +497,6 @@ internal sealed unsafe class Overlay : IDisposable
         if (Editing is not { } area)
             return null;
         var border = s.BorderOn ? (int)s.BorderWidth : 0;
-        return gfx.Compose(Cap, Ops, area, border, s.BorderColor);
+        return gfx.Compose(Cap, Ops, area, border, s.Color);
     }
 }

@@ -29,7 +29,7 @@ On Windows 11, PrintScreen opens Snipping Tool by default. If Snapus reports the
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Right click | Select the area again |
 
-Toolbar: a colour swatch sets the drawing colour; **Shift+click** on a swatch sets the border colour. **…** opens the system colour dialog (Shift+click: border colour). **S / M / L** set the line width and text size.
+Toolbar: a colour swatch sets the drawing colour, which the border uses too. **…** opens the system colour dialog. **S / M / L** set the line width and text size.
 
 The raw capture never reaches the clipboard: only the edited image does, and only when you confirm.
 
@@ -44,7 +44,7 @@ The raw capture never reaches the clipboard: only the edited image does, and onl
 | `Color`, `CustomColor` | `#E53935` | Drawing colour, last custom colour |
 | `CustomColors` | `#FFFFFF,...` | The 16 custom colours of the colour dialog |
 | `Size` | `2` | Line width and text size: 1, 2 or 3 |
-| `Border`, `BorderColor`, `BorderWidth` | `1`, `#000000`, `2` | Border on/off, colour, width in pixels |
+| `Border`, `BorderWidth` | `1`, `2` | Border on/off, width in pixels; the border takes the drawing colour |
 
 The tray menu also has **Start with Windows** (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
 
@@ -61,7 +61,7 @@ dotnet publish src/Snapus -c Release -o out
 
 ## Versions and releases
 
-Every push to `main` runs [build.yml](.github/workflows/build.yml). It computes the next version from the [Conventional Commits](https://www.conventionalcommits.org/) since the last `v*` tag ([scripts/next-version.sh](scripts/next-version.sh)): `feat` raises the minor version, `fix`, `perf` and `refactor` the patch version, `BREAKING CHANGE` or `type!:` the major version (the minor one while the version is 0.x). It then tags the commit and publishes `Snapus.exe` and `Snapus.zip` (the same exe, for browsers that block exe downloads) as a GitHub release. Commits of other types (`docs`, `chore`, `ci`, `test`) make no release. CI passes the version to `dotnet publish` as `-p:Version`; local builds show `0.0.0-dev`.
+Every push to `main` runs [build.yml](.github/workflows/build.yml). It computes the next version from the [Conventional Commits](https://www.conventionalcommits.org/) since the last `v*` tag ([scripts/next-version.sh](scripts/next-version.sh)): `feat` raises the minor version, `fix`, `perf` and `refactor` the patch version, `BREAKING CHANGE` or `type!:` the major version (the minor one while the version is 0.x). It then tags the commit and publishes `Snapus.exe` and `Snapus-<version>.zip` (the same exe, for browsers that block exe downloads) as a GitHub release. Commits of other types (`docs`, `chore`, `ci`, `test`) make no release. CI passes the version to `dotnet publish` as `-p:Version`; local builds show `0.0.0-dev`.
 
 ## Manual test checklist
 
