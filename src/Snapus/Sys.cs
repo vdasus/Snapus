@@ -145,6 +145,13 @@ internal static unsafe class Sys
         return ok ? Swap(cc.rgbResult.Value) : null;
     }
 
+    /// <summary>Windows 11 "Use the Print screen key to open screen capture"; an absent value means on (off on Windows 10).</summary>
+    public static bool SnippingToolOwnsPrintScreen()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Keyboard");
+        return key?.GetValue("PrintScreenKeyForSnippingEnabled") is int v ? v != 0 : Environment.OSVersion.Version.Build >= 22000;
+    }
+
     public static bool AutostartEnabled()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RUN_KEY);

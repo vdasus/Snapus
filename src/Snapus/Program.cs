@@ -84,7 +84,9 @@ internal static unsafe class Program
         PInvoke.UnregisterHotKey(main, HOTKEY_ID);
         registeredHotkey = settings.Hotkey;
         var (mods, vk) = Settings.ParseHotkey(settings.Hotkey) ?? (0u, 0x2Cu);
-        if (PInvoke.RegisterHotKey(main, HOTKEY_ID, (HOT_KEY_MODIFIERS)mods | HOT_KEY_MODIFIERS.MOD_NOREPEAT, vk))
+        // Snipping Tool takes PrintScreen with a keyboard hook, so RegisterHotKey still succeeds.
+        if (PInvoke.RegisterHotKey(main, HOTKEY_ID, (HOT_KEY_MODIFIERS)mods | HOT_KEY_MODIFIERS.MOD_NOREPEAT, vk)
+            && !(vk == 0x2C && Sys.SnippingToolOwnsPrintScreen()))
             return;
         var tip = vk == 0x2C
             ? "PrintScreen is taken, usually by Snipping Tool. Turn off Settings > Accessibility > Keyboard > \"Use the Print screen key to open screen capture\", or set another Hotkey in Snapus.ini."

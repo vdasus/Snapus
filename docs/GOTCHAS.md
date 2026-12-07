@@ -15,3 +15,7 @@
 ## bash: "command substitution: ignored null byte in input"
 
 **Cause:** a bash variable cannot hold NUL, so `$(git log --format=%B%x00)` loses the separators. **Fix:** read the stream directly: `while IFS= read -r -d '' msg; do ...; done < <(git log --format='%B%x00')`.
+
+## PrintScreen hotkey: no warning, but Snipping Tool opens instead of Snapus
+
+**Cause:** Windows 11 "Use the Print screen key to open screen capture" takes the key with a keyboard hook, so `RegisterHotKey(VK_SNAPSHOT)` still succeeds. The setting is `HKCU\Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled`; when the value is absent, Windows 11 treats it as on. **Fix:** `Sys.SnippingToolOwnsPrintScreen()` reads the value and Snapus shows the hotkey balloon when it is on.
