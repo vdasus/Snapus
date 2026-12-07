@@ -1,0 +1,53 @@
+# Decisions
+
+## 2026-12-07 Windows 10/11 x64 only
+
+Target Windows 10 (1903+) and 11, x64. **Why:** screen capture and global hotkeys are platform-specific; Linux, macOS and ARM64 would multiply the work.
+
+## 2026-12-07 Rust with windows-rs
+
+Rust + `windows-rs`; Direct2D for drawing, WIC for PNG. **Why:** exe and memory close to C++ (estimated 300–700 KB, 2–4 MB idle) without manual memory management. Rejected: C++ (unsafe memory), C# NativeAOT (WinForms/WPF do not support AOT; larger exe), WinForms (needs the .NET runtime, 30–50 MB RAM).
+
+## 2026-12-07 Resident tray process with a global hotkey
+
+Runs in the tray and registers the hotkey with `RegisterHotKey`; default PrtSc, configurable in the ini; a tray notification on registration failure. Single instance via a mutex: a second launch asks the running instance to capture and exits. Tray menu: Capture, Open settings, Start with Windows (`HKCU\...\Run`, off by default), Exit. **Why:** instant capture; a per-capture launch adds 0.5–1 s. Ctrl+Shift+S as a default would steal "Save as" from every application.
+
+## 2026-12-07 Capture with GDI BitBlt
+
+Capture the whole virtual screen with `BitBlt`; support multiple monitors and Per-Monitor DPI v2. **Why:** simple and sufficient for documents and web pages. Rejected: Windows.Graphics.Capture (handles DRM and HDR, much more code).
+
+## 2026-12-07 Edit in place on the frozen screen
+
+After selection, a toolbar appears next to it and drawing happens over the frozen screen. Right click resets the selection; no resize handles. **Why:** one step and one window fewer than a separate editor.
+
+## 2026-12-07 Obscuring by coarse pixelation, no Gaussian blur
+
+Pixelate with large blocks (at least 12 px, scaled to the area height) plus noise; a filled rectangle for full hiding. Pixelation samples the current composite, including earlier drawings; operations apply in drawing order. **Why:** Gaussian blur and fine pixelation of text are partly reversible (for example with Depix).
+
+## 2026-12-07 Tool set
+
+Pixelate (P), rectangle outline (R) or filled (Shift+R), line (L), arrow (A, single head sized from thickness), freeform (F), text (T: Segoe UI, 3 sizes, multi-line, no background), border toggle (B: added outside the image, width default 2 px). Drawn objects cannot be selected or moved; only Ctrl+Z / Ctrl+Y. **Why:** object editing roughly doubles the editor code.
+
+## 2026-12-07 Colours
+
+Palette of 8 standard colours, a "…" button that opens `ChooseColor`, a 9th swatch with the last custom colour; the border colour is chosen the same way. 3 line thicknesses. **Why:** standard colours cover most cases; the system dialog covers the rest without custom UI.
+
+## 2026-12-07 Clipboard only on confirmation
+
+Enter / Ctrl+Enter / Ctrl+C copies; while typing text, Ctrl+Enter or Ctrl+C. Esc cancels. **Why:** copying the raw capture first would put unredacted data into clipboard history and cloud sync.
+
+## 2026-12-07 Save to PNG with the last folder
+
+Ctrl+S opens `IFileSaveDialog` in the last folder with the name `Snapus_YYYY-MM-DD_HHMMSS.png`; PNG only. A successful save remembers the folder, also copies to the clipboard and closes the overlay; cancelling returns to the editor. **Why:** requested from the start; PNG is smaller and sharper than JPG for screenshots.
+
+## 2026-12-07 Settings in Snapus.ini, portable first
+
+Use `Snapus.ini` next to the exe if it exists; otherwise create it there if the folder is writable; otherwise `%APPDATA%\Snapus\Snapus.ini`. Re-read at each capture; the hotkey is re-registered only when it changes. No settings window. **Why:** portable by default, still works from `Program Files`; a settings window is hundreds of lines for a few fields.
+
+## 2026-12-07 Testing and release
+
+`cargo test` on pure logic (pixelation, ini, settings path, arrow and border geometry, DPI coordinates); the UI by a manual checklist in the README. MIT, author `vdasus`; one portable exe in GitHub Releases built by GitHub Actions, no installer.
+
+## 2026-12-07 Out of scope
+
+Settings window, object selection and moving, selection resize handles, Gaussian blur, double-headed arrow, formats other than PNG, quiet save, capture history, cloud upload, window capture, capture delay, cursor in the image, network access and telemetry.
