@@ -30,6 +30,7 @@ internal sealed unsafe class Overlay : IDisposable
     private readonly List<Op> redo = [];
     private readonly List<(Rc Rect, Btn Btn)> buttons = [];
     private Rc? sel;
+    private (int X, int Y) mouse = (-1, -1);
     private (int X, int Y)? anchor;
     private bool drawing;
     private bool typing;
@@ -190,6 +191,7 @@ internal sealed unsafe class Overlay : IDisposable
 
     public void MouseMove(int x, int y)
     {
+        mouse = (x, y);
         if (anchor is var (ax, ay))
         {
             var (cx, cy) = new Rc(0, 0, Cap.W, Cap.H).ClampPt(x, y);
@@ -489,6 +491,47 @@ internal sealed unsafe class Overlay : IDisposable
             label->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING);
             label->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
         }
+        var hover = buttons.FindIndex(x => x.Rect.Contains(mouse.X, mouse.Y));
+        if (!drawing && hover >= 0)
+            PaintTip(sb, Tip(buttons[hover].Btn), buttons[hover].Rect, bar);
+    }
+
+    private static string Tip(Btn b) => b.Kind switch
+    {
+        BtnKind.Tool => b.Tool switch
+        {
+            Tool.Pixelate => "Pixelate (P): hides text such as card numbers",
+            Tool.Rect => "Rectangle (R)",
+            Tool.Fill => "Filled rectangle (Shift+R)",
+            Tool.Line => "Line (L)",
+            Tool.Arrow => "Arrow (A)",
+            Tool.Free => "Freeform (F)",
+            _ => "Text (T): click, type; Enter adds a line; Esc finishes",
+        },
+        BtnKind.Border => "Border around the image on/off (B)",
+        BtnKind.Color => "Drawing colour",
+        BtnKind.Custom => "Custom colour",
+        BtnKind.Pick => "Choose the custom colour",
+        BtnKind.Size => b.Size switch { 0 => "Small", 1 => "Medium", _ => "Large" } + " line and text size",
+        BtnKind.Undo => "Undo (Ctrl+Z), redo (Ctrl+Y)",
+        BtnKind.Save => "Save as PNG (Ctrl+S)",
+        BtnKind.Copy => "Copy to the clipboard (Enter, Ctrl+C)",
+        _ => "Close (Esc). Right click: select the area again",
+    };
+
+    private void PaintTip(ID2D1SolidColorBrush* sb, string tip, Rc btn, D2D_RECT_F bar)
+    {
+        // shortcut: width estimated from the character count, not measured; switch to IDWriteTextLayout if text clips.
+        var w = tip.Length * 7f + 12f;
+        var x = Math.Clamp(btn.L, 0f, Math.Max(Cap.W - w, 0f));
+        var y = bar.top >= 26f ? bar.top - 24f : bar.bottom + 2f;
+        var r = Gfx.RectF(x, y, x + w, y + 22f);
+        sb->SetColor(Gfx.ColorF(0x202020, 0.94f));
+        Rt->FillRectangle(&r, (ID2D1Brush*)sb);
+        sb->SetColor(Gfx.ColorF(0xFFFFFF, 1f));
+        label->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        Text(tip, Gfx.RectF(x + 6f, y, x + w + 40f, y + 22f), (ID2D1Brush*)sb);
+        label->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
     }
 
     /// <summary>Final image: selection, steps and border.</summary>
