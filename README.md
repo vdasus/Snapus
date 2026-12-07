@@ -11,7 +11,7 @@ Snapus is a small screen-capture utility for Windows 10/11 (x64). Press a hotkey
 3. Mark it up with the toolbar or the keys below.
 4. **Enter**, **Ctrl+Enter** or **Ctrl+C** copies the image and closes; **Ctrl+S** saves a PNG (and copies it); **Esc** cancels.
 
-On Windows 11, PrintScreen opens Snipping Tool by default. If Snapus reports the hotkey as taken, turn off *Settings > Accessibility > Keyboard > Use the Print screen key to open screen capture*, or set another `Hotkey` in `Snapus.ini`.
+On Windows 11, PrintScreen opens Snipping Tool by default. If Snapus reports the hotkey as taken, turn off *Settings > Accessibility > Keyboard > Use the Print screen key to open screen capture*, or set another `Hotkey` in `Snapus.ini`. Some keyboards (for example Logitech MX Keys S) send Win+Shift+S from their screenshot key instead of PrintScreen; that combination always opens Snipping Tool, so use Fn with that key, remap it to PrintScreen in the keyboard software, or set another `Hotkey`. The tray menu and tooltip show whether the hotkey is registered.
 
 | Key | Action |
 |-----|--------|

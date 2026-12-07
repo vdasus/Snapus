@@ -19,3 +19,7 @@
 ## PrintScreen hotkey: no warning, but Snipping Tool opens instead of Snapus
 
 **Cause:** Windows 11 "Use the Print screen key to open screen capture" takes the key with a keyboard hook, so `RegisterHotKey(VK_SNAPSHOT)` still succeeds. The setting is `HKCU\Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled`; when the value is absent, Windows 11 treats it as on. **Fix:** `Sys.SnippingToolOwnsPrintScreen()` reads the value and Snapus shows the hotkey balloon when it is on.
+
+## Screenshot key opens Snipping Tool, Snapus shows no warning
+
+**Cause:** keyboards such as Logitech MX Keys S send Win+Shift+S from the screenshot key, not `VK_SNAPSHOT`; Windows reserves that combination, so Snapus never sees the key and its PrintScreen registration still succeeds. **Fix:** press Fn with the key, remap it to PrintScreen in Logi Options+, or set another `Hotkey` (for example `Ctrl+Shift+F12`).

@@ -29,6 +29,8 @@ internal static unsafe class Program
     private static string? ini;
     private static Settings settings = new();
     private static string? registeredHotkey;
+    /// <summary>Shown in the tray tooltip and menu, so a failed hotkey is visible even when notifications are off.</summary>
+    public static string HotkeyStatus { get; private set; } = "";
     private static Overlay? overlay;
     private static uint taskbarCreated;
 
@@ -85,8 +87,14 @@ internal static unsafe class Program
         registeredHotkey = settings.Hotkey;
         var (mods, vk) = Settings.ParseHotkey(settings.Hotkey) ?? (0u, 0x2Cu);
         // Snipping Tool takes PrintScreen with a keyboard hook, so RegisterHotKey still succeeds.
-        if (PInvoke.RegisterHotKey(main, HOTKEY_ID, (HOT_KEY_MODIFIERS)mods | HOT_KEY_MODIFIERS.MOD_NOREPEAT, vk)
-            && !(vk == 0x2C && Sys.SnippingToolOwnsPrintScreen()))
+        var registered = PInvoke.RegisterHotKey(main, HOTKEY_ID, (HOT_KEY_MODIFIERS)mods | HOT_KEY_MODIFIERS.MOD_NOREPEAT, vk);
+        var error = registered ? 0 : Marshal.GetLastPInvokeError();
+        var snipping = vk == 0x2C && Sys.SnippingToolOwnsPrintScreen();
+        HotkeyStatus = registered && !snipping ? $"Hotkey: {settings.Hotkey}"
+            : snipping ? $"Hotkey {settings.Hotkey} not available: Snipping Tool"
+            : $"Hotkey {settings.Hotkey} not available (error {error})";
+        Sys.TrayAdd(main, add: false);
+        if (registered && !snipping)
             return;
         var tip = vk == 0x2C
             ? "PrintScreen is taken, usually by Snipping Tool. Turn off Settings > Accessibility > Keyboard > \"Use the Print screen key to open screen capture\", or set another Hotkey in Snapus.ini."
@@ -267,6 +275,7 @@ internal static unsafe class Program
         var menu = PInvoke.CreatePopupMenu();
         var auto = Sys.AutostartEnabled();
         Append(menu, MENU_ITEM_FLAGS.MF_STRING | MENU_ITEM_FLAGS.MF_GRAYED, 0, $"Snapus {VERSION}");
+        Append(menu, MENU_ITEM_FLAGS.MF_STRING | MENU_ITEM_FLAGS.MF_GRAYED, 0, HotkeyStatus);
         Append(menu, MENU_ITEM_FLAGS.MF_SEPARATOR, 0, null);
         Append(menu, MENU_ITEM_FLAGS.MF_STRING, CMD_CAPTURE, "Capture");
         Append(menu, MENU_ITEM_FLAGS.MF_STRING, CMD_SETTINGS, "Open settings");
