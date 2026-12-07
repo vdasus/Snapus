@@ -21,6 +21,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
       - name: Next version
         id: ver
         shell: bash
@@ -29,15 +33,15 @@ jobs:
           echo "version=$(bash scripts/next-version.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Test
-        run: cargo test --target x86_64-pc-windows-msvc
+        run: dotnet test --solution Snapus.slnx
 
-      - name: Build
+      - name: Publish (NativeAOT)
         shell: bash
         env:
-          SNAPUS_VERSION: ${{ steps.ver.outputs.version }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          cargo build --release --target x86_64-pc-windows-msvc
-          cp target/x86_64-pc-windows-msvc/release/snapus.exe Snapus.exe
+          dotnet publish src/Snapus -c Release -o out ${VERSION:+-p:Version=$VERSION}
+          cp out/Snapus.exe Snapus.exe
           ls -l Snapus.exe
 
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,505 @@
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Direct2D;
+using Windows.Win32.Graphics.Direct2D.Common;
+using Windows.Win32.Graphics.DirectWrite;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
+
+namespace Snapus;
+
+/// <summary>What the caller must do after an overlay event.</summary>
+internal enum After { Nothing, Close, Copy, Save, PickColor, PickBorderColor }
+
+/// <summary>The capture overlay: frozen screen, area selection, in-place editing and the toolbar.</summary>
+internal sealed unsafe class Overlay : IDisposable
+{
+    public static readonly uint[] Palette = [0x000000, 0xFFFFFF, 0xE53935, 0xFB8C00, 0xFDD835, 0x43A047, 0x1E88E5, 0x8E24AA];
+    private const int BAR_H = 30;
+
+    private enum BtnKind { Tool, Border, Color, Custom, Pick, Size, Undo, Save, Copy, Close }
+
+    private readonly record struct Btn(BtnKind Kind, Tool Tool = default, uint Color = 0, int Size = 0);
+
+    public HWND Hwnd { get; }
+    public Capture Cap { get; }
+    public List<Op> Ops { get; } = [];
+
+    private ID2D1HwndRenderTarget* hrt;
+    private ID2D1Bitmap* shot;
+    private IDWriteTextFormat* label;
+    private readonly List<Op> redo = [];
+    private readonly List<(Rc Rect, Btn Btn)> buttons = [];
+    private Rc? sel;
+    private (int X, int Y)? anchor;
+    private bool drawing;
+    private bool typing;
+    private Tool tool = Tool.Rect;
+    private uint seed = (uint)Environment.TickCount;
+
+    private ID2D1RenderTarget* Rt => (ID2D1RenderTarget*)hrt;
+
+    public Overlay(Gfx gfx, HWND hwnd, Capture cap)
+    {
+        Hwnd = hwnd;
+        Cap = cap;
+        var props = new D2D1_RENDER_TARGET_PROPERTIES { dpiX = 96f, dpiY = 96f };
+        var hprops = new D2D1_HWND_RENDER_TARGET_PROPERTIES
+        {
+            hwnd = hwnd,
+            pixelSize = new D2D_SIZE_U { width = (uint)cap.W, height = (uint)cap.H },
+            presentOptions = D2D1_PRESENT_OPTIONS.D2D1_PRESENT_OPTIONS_NONE,
+        };
+        ID2D1HwndRenderTarget* rt;
+        gfx.D2d->CreateHwndRenderTarget(&props, &hprops, &rt);
+        hrt = rt;
+        try
+        {
+            shot = Gfx.Bitmap(Rt, cap.Px, cap.W, new Rc(0, 0, cap.W, cap.H));
+            label = gfx.TextFormat(13f);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        Gfx.Release(label);
+        Gfx.Release(shot);
+        Gfx.Release(hrt);
+        label = null;
+        shot = null;
+        hrt = null;
+    }
+
+    private static bool KeyDown(VIRTUAL_KEY vk) => PInvoke.GetKeyState((int)vk) < 0;
+
+    private Rc? Editing => anchor is null ? sel : null;
+
+    private void Redraw() => PInvoke.InvalidateRect(Hwnd, (RECT?)null, false);
+
+    /// <summary>Finish the text being typed; drop it when empty.</summary>
+    public void CommitText()
+    {
+        if (!typing)
+            return;
+        typing = false;
+        if (Ops.Count > 0 && Ops[^1] is TextOp { Text.Length: 0 })
+            Ops.RemoveAt(Ops.Count - 1);
+        Redraw();
+    }
+
+    private void Push(Op op)
+    {
+        Ops.Add(op);
+        redo.Clear();
+    }
+
+    private void Undo()
+    {
+        CommitText();
+        if (Ops.Count > 0)
+        {
+            redo.Add(Ops[^1]);
+            Ops.RemoveAt(Ops.Count - 1);
+        }
+        Redraw();
+    }
+
+    private void Redo()
+    {
+        CommitText();
+        if (redo.Count > 0)
+        {
+            Ops.Add(redo[^1]);
+            redo.RemoveAt(redo.Count - 1);
+        }
+        Redraw();
+    }
+
+    private void Reset()
+    {
+        sel = null;
+        anchor = null;
+        Ops.Clear();
+        redo.Clear();
+        drawing = false;
+        typing = false;
+        Redraw();
+    }
+
+    private After ClickButton(Btn b, Settings s)
+    {
+        CommitText();
+        var shift = KeyDown(VIRTUAL_KEY.VK_SHIFT);
+        switch (b.Kind)
+        {
+            case BtnKind.Tool: tool = b.Tool; break;
+            case BtnKind.Border: s.BorderOn = !s.BorderOn; break;
+            case BtnKind.Color when shift: s.BorderColor = b.Color; s.BorderOn = true; break;
+            case BtnKind.Color: s.Color = b.Color; break;
+            case BtnKind.Custom when shift: s.BorderColor = s.CustomColor; s.BorderOn = true; break;
+            case BtnKind.Custom: s.Color = s.CustomColor; break;
+            case BtnKind.Pick: return shift ? After.PickBorderColor : After.PickColor;
+            case BtnKind.Size: s.Size = b.Size; break;
+            case BtnKind.Undo: Undo(); break;
+            case BtnKind.Save: return After.Save;
+            case BtnKind.Copy: return After.Copy;
+            case BtnKind.Close: return After.Close;
+        }
+        Redraw();
+        return After.Nothing;
+    }
+
+    public After MouseDown(Settings s, int x, int y)
+    {
+        if (Editing is not { } area)
+        {
+            anchor = (x, y);
+            sel = Rc.Span(x, y, x, y);
+            PInvoke.SetCapture(Hwnd);
+            return After.Nothing;
+        }
+        foreach (var (r, b) in buttons)
+            if (r.Contains(x, y))
+                return ClickButton(b, s);
+        CommitText();
+        if (!area.Contains(x, y))
+            return After.Nothing;
+        var p = new Pt(x, y);
+        var (color, width) = (s.Color, Settings.LineWidths[s.Size]);
+        Op op;
+        switch (tool)
+        {
+            case Tool.Pixelate: op = new PixelDragOp(p); break;
+            case Tool.Rect: op = new RectOp(p, color, width, false); break;
+            case Tool.Fill: op = new RectOp(p, color, width, true); break;
+            case Tool.Line: op = new LineOp(p, color, width, false); break;
+            case Tool.Arrow: op = new LineOp(p, color, width, true); break;
+            case Tool.Free: op = new FreeOp(p, color, width); break;
+            default:
+                Push(new TextOp(p, "", color, Settings.TextSizes[s.Size]));
+                typing = true;
+                Redraw();
+                return After.Nothing;
+        }
+        Push(op);
+        drawing = true;
+        PInvoke.SetCapture(Hwnd);
+        return After.Nothing;
+    }
+
+    public void MouseMove(int x, int y)
+    {
+        if (anchor is var (ax, ay))
+        {
+            var (cx, cy) = new Rc(0, 0, Cap.W, Cap.H).ClampPt(x, y);
+            sel = Rc.Span(ax, ay, cx, cy);
+        }
+        else if (drawing && sel is { } area)
+        {
+            var (cx, cy) = area.ClampPt(x, y);
+            var p = new Pt(cx, cy);
+            switch (Ops[^1])
+            {
+                case RectOp o: o.B = p; break;
+                case LineOp o: o.B = p; break;
+                case PixelDragOp o: o.B = p; break;
+                case FreeOp o:
+                    var q = o.Pts[^1];
+                    if (Math.Abs(q.X - p.X) + Math.Abs(q.Y - p.Y) >= 2f)
+                        o.Pts.Add(p);
+                    break;
+            }
+        }
+        Redraw();
+    }
+
+    public void MouseUp(Gfx gfx)
+    {
+        PInvoke.ReleaseCapture();
+        if (anchor is not null)
+        {
+            anchor = null;
+            if (sel is { } r && (r.W < 2 || r.H < 2))
+                sel = null;
+        }
+        else if (drawing)
+        {
+            drawing = false;
+            var last = Ops[^1];
+            Ops.RemoveAt(Ops.Count - 1);
+            switch (last)
+            {
+                case PixelDragOp o:
+                    var area = Rc.Span((int)o.A.X, (int)o.A.Y, (int)o.B.X, (int)o.B.Y);
+                    if (area.W > 0 && area.H > 0)
+                    {
+                        seed = seed * 747796405u + 2891336453u;
+                        try
+                        {
+                            Ops.Add(gfx.MakePatch(Cap, Ops, area, seed));
+                        }
+                        catch (Exception)
+                        {
+                            // Never leave the area looking hidden when it is not.
+                            Push(new RectOp(o.A, 0, 1f, true) { B = o.B });
+                        }
+                    }
+                    break;
+                case RectOp o when o.A == o.B:
+                case LineOp l when l.A == l.B:
+                    break;
+                default:
+                    Ops.Add(last);
+                    break;
+            }
+        }
+        Redraw();
+    }
+
+    public After RightClick()
+    {
+        if (sel is null)
+            return After.Close;
+        Reset();
+        return After.Nothing;
+    }
+
+    public After Key(VIRTUAL_KEY vk, Settings s)
+    {
+        var ctrl = KeyDown(VIRTUAL_KEY.VK_CONTROL);
+        if (vk == VIRTUAL_KEY.VK_ESCAPE)
+        {
+            if (!typing)
+                return After.Close;
+            CommitText();
+            return After.Nothing;
+        }
+        if (ctrl)
+        {
+            switch ((char)vk)
+            {
+                case 'C': return After.Copy;
+                case 'S': return After.Save;
+                case 'Z': Undo(); return After.Nothing;
+                case 'Y': Redo(); return After.Nothing;
+            }
+            return vk == VIRTUAL_KEY.VK_RETURN ? After.Copy : After.Nothing;
+        }
+        if (typing)
+            return After.Nothing;
+        if (vk == VIRTUAL_KEY.VK_RETURN)
+            return After.Copy;
+        switch ((char)vk)
+        {
+            case 'P': tool = Tool.Pixelate; break;
+            case 'R': tool = KeyDown(VIRTUAL_KEY.VK_SHIFT) ? Tool.Fill : Tool.Rect; break;
+            case 'L': tool = Tool.Line; break;
+            case 'A': tool = Tool.Arrow; break;
+            case 'F': tool = Tool.Free; break;
+            case 'T': tool = Tool.Text; break;
+            case 'B': s.BorderOn = !s.BorderOn; break;
+            default: return After.Nothing;
+        }
+        Redraw();
+        return After.Nothing;
+    }
+
+    public void Char(char c)
+    {
+        if (!typing || Ops.Count == 0 || Ops[^1] is not TextOp t)
+            return;
+        if (c == '\b')
+        {
+            if (t.Text.Length > 0)
+                t.Text = t.Text[..^1];
+        }
+        else if (c == '\r')
+            t.Text += "\n";
+        else if (c >= ' ' && c != (char)0x7F)
+            t.Text += c;
+        Redraw();
+    }
+
+    public bool OverToolbar(int x, int y) => Editing is not null && buttons.Exists(b => b.Rect.Contains(x, y));
+
+    private void LayoutToolbar(Settings s)
+    {
+        buttons.Clear();
+        if (Editing is not { } area)
+            return;
+        // A null button is a spacer between groups.
+        var items = new List<(int W, Btn? B)>();
+        foreach (var t in new[] { Tool.Pixelate, Tool.Rect, Tool.Fill, Tool.Line, Tool.Arrow, Tool.Free, Tool.Text })
+            items.Add((46, new Btn(BtnKind.Tool, Tool: t)));
+        items.Add((54, new Btn(BtnKind.Border)));
+        items.Add((8, null));
+        foreach (var c in Palette)
+            items.Add((22, new Btn(BtnKind.Color, Color: c)));
+        items.Add((22, new Btn(BtnKind.Custom)));
+        items.Add((24, new Btn(BtnKind.Pick)));
+        items.Add((8, null));
+        for (var i = 0; i < 3; i++)
+            items.Add((24, new Btn(BtnKind.Size, Size: i)));
+        items.Add((8, null));
+        foreach (var k in new[] { BtnKind.Undo, BtnKind.Save, BtnKind.Copy })
+            items.Add((44, new Btn(k)));
+        items.Add((28, new Btn(BtnKind.Close)));
+        var total = items.Sum(i => i.W + 2) + 4;
+        var bw = s.BorderOn ? (int)s.BorderWidth : 0;
+        var y = area.B + bw + 8;
+        if (y + BAR_H > Cap.H)
+            y = area.T - bw - 8 - BAR_H;
+        if (y < 0)
+            y = area.B - BAR_H - 8;
+        // shortcut: clamps to the virtual screen bounds only; a gap between monitors can hide the bar.
+        var x = Math.Clamp(area.L, 0, Math.Max(Cap.W - total, 0)) + 4;
+        foreach (var (w, b) in items)
+        {
+            if (b is { } btn)
+                buttons.Add((new Rc(x, y + 3, x + w, y + BAR_H - 3), btn));
+            x += w + 2;
+        }
+    }
+
+    private void Text(string s, D2D_RECT_F r, ID2D1Brush* brush) =>
+        Rt->DrawText(s, (uint)s.Length, label, r, brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_NONE, DWRITE_MEASURING_MODE.DWRITE_MEASURING_MODE_NATURAL);
+
+    public void Paint(Gfx gfx, Settings s)
+    {
+        LayoutToolbar(s);
+        var rt = Rt;
+        rt->BeginDraw();
+        var full = new Rc(0, 0, Cap.W, Cap.H);
+        var fullF = Gfx.RcF(full);
+        rt->DrawBitmap(shot, &fullF, 1f, D2D1_BITMAP_INTERPOLATION_MODE.D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, null);
+        var dim = Gfx.ColorF(0, 0.45f);
+        ID2D1SolidColorBrush* sb;
+        rt->CreateSolidColorBrush(&dim, null, &sb);
+        var brush = (ID2D1Brush*)sb;
+        try
+        {
+            if (sel is not { } r)
+                rt->FillRectangle(&fullF, brush);
+            else
+            {
+                foreach (var d in new[] { new Rc(0, 0, full.R, r.T), new Rc(0, r.B, full.R, full.B), new Rc(0, r.T, r.L, r.B), new Rc(r.R, r.T, full.R, r.B) })
+                {
+                    var df = Gfx.RcF(d);
+                    rt->FillRectangle(&df, brush);
+                }
+                var clip = Gfx.RcF(r);
+                rt->PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE.D2D1_ANTIALIAS_MODE_ALIASED);
+                gfx.DrawOps(rt, Ops, typing);
+                rt->PopAxisAlignedClip();
+                float l = r.L, t = r.T, rr = r.R, b = r.B;
+                if (s.BorderOn && anchor is null)
+                {
+                    var h = s.BorderWidth / 2f;
+                    sb->SetColor(Gfx.ColorF(s.BorderColor, 1f));
+                    var br = Gfx.RectF(l - h, t - h, rr + h, b + h);
+                    rt->DrawRectangle(&br, brush, s.BorderWidth, null);
+                }
+                else
+                {
+                    sb->SetColor(Gfx.ColorF(0x1E88E5, 1f));
+                    var br = Gfx.RectF(l - 0.5f, t - 0.5f, rr + 0.5f, b + 0.5f);
+                    rt->DrawRectangle(&br, brush, 1f, null);
+                }
+                if (anchor is not null)
+                {
+                    var ty = r.T >= 22 ? t - 20f : b + 4f;
+                    sb->SetColor(Gfx.ColorF(0x202020, 0.85f));
+                    var bg = Gfx.RectF(l, ty, l + 90f, ty + 18f);
+                    rt->FillRectangle(&bg, brush);
+                    sb->SetColor(Gfx.ColorF(0xFFFFFF, 1f));
+                    Text($"{r.W} × {r.H}", Gfx.RectF(l + 4f, ty, l + 200f, ty + 18f), brush);
+                }
+            }
+            PaintToolbar(sb, s);
+        }
+        finally
+        {
+            Gfx.Release(sb);
+        }
+        rt->EndDraw(null, null);
+    }
+
+    private void PaintToolbar(ID2D1SolidColorBrush* sb, Settings s)
+    {
+        if (buttons.Count == 0)
+            return;
+        var rt = Rt;
+        var brush = (ID2D1Brush*)sb;
+        var (first, last) = (buttons[0].Rect, buttons[^1].Rect);
+        sb->SetColor(Gfx.ColorF(0x202020, 0.94f));
+        var bar = Gfx.RectF(first.L - 4, first.T - 3, last.R + 4, last.B + 3);
+        rt->FillRectangle(&bar, brush);
+        foreach (var (r, b) in buttons)
+        {
+            var f = Gfx.RcF(r);
+            if (b.Kind is BtnKind.Color or BtnKind.Custom)
+            {
+                var c = b.Kind == BtnKind.Color ? b.Color : s.CustomColor;
+                sb->SetColor(Gfx.ColorF(c, 1f));
+                var inner = Gfx.RectF(f.left + 2f, f.top + 2f, f.right - 2f, f.bottom - 2f);
+                rt->FillRectangle(&inner, brush);
+                uint ring = c == s.Color ? 0xFFFFFFu : c == s.BorderColor && s.BorderOn ? 0x1E88E5u : 0x606060u;
+                sb->SetColor(Gfx.ColorF(ring, 1f));
+                var outer = Gfx.RectF(f.left + 1f, f.top + 1f, f.right - 1f, f.bottom - 1f);
+                rt->DrawRectangle(&outer, brush, ring == 0x606060 ? 1f : 2f, null);
+                continue;
+            }
+            var active = b.Kind switch
+            {
+                BtnKind.Tool => b.Tool == tool,
+                BtnKind.Border => s.BorderOn,
+                BtnKind.Size => b.Size == s.Size,
+                _ => false,
+            };
+            if (active)
+            {
+                sb->SetColor(Gfx.ColorF(0x1E88E5, 1f));
+                rt->FillRectangle(&f, brush);
+            }
+            var text = b.Kind switch
+            {
+                BtnKind.Tool => b.Tool switch
+                {
+                    Tool.Pixelate => "Pixel",
+                    Tool.Rect => "Rect",
+                    Tool.Fill => "Fill",
+                    Tool.Line => "Line",
+                    Tool.Arrow => "Arrow",
+                    Tool.Free => "Free",
+                    _ => "Text",
+                },
+                BtnKind.Border => "Border",
+                BtnKind.Pick => "…",
+                BtnKind.Size => b.Size switch { 0 => "S", 1 => "M", _ => "L" },
+                BtnKind.Undo => "Undo",
+                BtnKind.Save => "Save",
+                BtnKind.Copy => "Copy",
+                _ => "✕",
+            };
+            sb->SetColor(Gfx.ColorF(0xFFFFFF, 1f));
+            label->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            label->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            Text(text, f, brush);
+            label->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING);
+            label->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+        }
+    }
+
+    /// <summary>Final image: selection, steps and border.</summary>
+    public (int W, int H, byte[] Px)? Compose(Gfx gfx, Settings s)
+    {
+        if (Editing is not { } area)
+            return null;
+        var border = s.BorderOn ? (int)s.BorderWidth : 0;
+        return gfx.Compose(Cap, Ops, area, border, s.BorderColor);
+    }
+}

@@ -63,3 +63,15 @@ Direct2D `HwndRenderTarget` for the overlay, a software WIC render target for th
 ## 2026-12-07 Local cross-build from WSL
 
 Build in WSL for `x86_64-pc-windows-gnullvm` with llvm-mingw; Zig links host build scripts. **Why:** AppLocker on this machine blocks `rustc_driver-*.dll` in the user profile, and the Windows SDK is not installed for the MSVC target. Circumventing the policy is not an option.
+
+## 2026-12-07 .NET 10 NativeAOT replaces Rust
+
+The app is C# 14 on .NET 10 with NativeAOT: the same Win32, Direct2D, DirectWrite and WIC calls through CsWin32 (`allowMarshaling: false`), Optionus for the command line, xUnit v3 + FluentAssertions 7 + AutoFixture + NSubstitute for tests. The Rust code is kept outside the repository for reference only. This supersedes the Rust, `cargo test` and WSL cross-build decisions above. **Why:** both builds behave the same and the self-test images are byte-identical; the Rust advantages are small for this tool (exe 298 KB vs 1.85 MB, idle private memory 3.3 MB vs 5.2 MB), while the C# code is much easier for the owner to read and maintain in the usual stack. Rejected: keeping Rust as the main version.
+
+## 2026-12-07 Version as a compile-time constant
+
+MSBuild writes `BuildInfo.VERSION` from `$(Version)` before compilation; CI sets it with `-p:Version=X.Y.Z`, local builds get `0.0.0-dev`. **Why:** reading `AssemblyInformationalVersionAttribute` by reflection added about 280 KB to the AOT exe.
+
+## 2026-12-07 Full collection after the overlay closes
+
+`GC.Collect()` runs after the overlay window is destroyed. **Why:** the screen copy is 16 MB or more on the large object heap; without a collection the idle process kept it until the next capture.

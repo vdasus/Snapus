@@ -2,7 +2,7 @@
 
 > **Warning: early stage, not ready for everyday use.** This is a working prototype; expect rough edges and changes to keys and settings.
 
-Snapus is a small screen-capture utility for Windows 10/11 (x64). Press a hotkey, select an area, mark it up in place and copy the result to the clipboard or save it as PNG. One portable exe of about 350 KB, no installer, no network access.
+Snapus is a small screen-capture utility for Windows 10/11 (x64). Press a hotkey, select an area, mark it up in place and copy the result to the clipboard or save it as PNG. One portable exe of about 2 MB (.NET NativeAOT, no runtime needed), no installer, no network access.
 
 ## Use
 
@@ -46,25 +46,18 @@ The tray menu also has **Start with Windows** (`HKCU\Software\Microsoft\Windows\
 
 ## Build
 
-Native Windows with the MSVC toolchain (as in CI):
+Needs the .NET 10 SDK and, for the NativeAOT publish, Visual Studio 2022+ or Build Tools with *Desktop development with C++*.
 
 ```
-cargo test
-cargo build --release
+dotnet test --solution Snapus.slnx
+dotnet publish src/Snapus -c Release -o out
 ```
 
-Cross-build from WSL/Linux with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) on `PATH`:
-
-```
-cargo test --target x86_64-pc-windows-gnullvm
-cargo build --release --target x86_64-pc-windows-gnullvm
-```
-
-Headless check of capture, drawing, border and PNG encoding: `snapus.exe --selftest out.png`.
+`out\Snapus.exe` is the single-file native build. Headless check of capture, drawing, border and PNG encoding: `Snapus.exe --selftest=out.png`.
 
 ## Versions and releases
 
-Every push to `main` runs [build.yml](.github/workflows/build.yml). It computes the next version from the [Conventional Commits](https://www.conventionalcommits.org/) since the last `v*` tag ([scripts/next-version.sh](scripts/next-version.sh)): `feat` raises the minor version, `fix`, `perf` and `refactor` the patch version, `BREAKING CHANGE` or `type!:` the major version (the minor one while the version is 0.x). It then tags the commit and publishes `Snapus.exe` as a GitHub release. Commits of other types (`docs`, `chore`, `ci`, `test`) make no release. Local builds show the `Cargo.toml` version with `-dev`.
+Every push to `main` runs [build.yml](.github/workflows/build.yml). It computes the next version from the [Conventional Commits](https://www.conventionalcommits.org/) since the last `v*` tag ([scripts/next-version.sh](scripts/next-version.sh)): `feat` raises the minor version, `fix`, `perf` and `refactor` the patch version, `BREAKING CHANGE` or `type!:` the major version (the minor one while the version is 0.x). It then tags the commit and publishes `Snapus.exe` as a GitHub release. Commits of other types (`docs`, `chore`, `ci`, `test`) make no release. CI passes the version to `dotnet publish` as `-p:Version`; local builds show `0.0.0-dev`.
 
 ## Manual test checklist
 

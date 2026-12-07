@@ -1,12 +1,12 @@
 # Gotchas
 
-## rustc.exe: "The application was unable to start correctly (0xc0000364)"
+## dotnet publish (NativeAOT): "Platform linker not found"
 
-**Cause:** AppLocker blocks `rustc_driver-*.dll` under `%USERPROFILE%\.rustup` (event 8004 in *Microsoft-Windows-AppLocker/EXE and DLL*); EXE files there are allowed. **Fix:** build in WSL (see `CLAUDE.md`); do not run the Windows toolchain. Snapus.exe links no DLLs of its own, so the policy does not affect it.
+**Cause:** AppLocker on this machine blocks the batch files the AOT build runs: `findvcvarsall.bat` from the NuGet cache and the MSBuild `Exec` scripts it writes to `%TEMP%`, which is redirected to `c:\temp`. Scripts under `%LOCALAPPDATA%\Temp` are allowed. **Fix:** in a `.cmd` file under `%LOCALAPPDATA%\Temp`: `set TEMP=%LOCALAPPDATA%\Temp`, `set TMP=%LOCALAPPDATA%\Temp`, `call "<VS>\VC\Auxiliary\Build\vcvarsall.bat" amd64`, then `dotnet publish src\Snapus -c Release -p:IlcUseEnvironmentalTools=true`.
 
-## cargo in WSL: "linker `cc` not found"
+## dotnet test: "MSB4126: The specified solution configuration "Debug|x64" is invalid"
 
-**Cause:** WSL has no C toolchain or `libc6-dev`, and `sudo` needs a password. **Fix:** `export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=$HOME/opt/zigcc` (Zig as the host linker; the wrapper drops `-fuse-ld=*` and `-B*`).
+**Cause:** `vcvarsall.bat` sets the environment variable `Platform=x64`, and MSBuild takes it as the solution platform. **Fix:** run `dotnet test --solution Snapus.slnx` in a shell without the vcvars environment, or `set Platform=` first.
 
 ## PowerShell FindWindow finds nothing although the window exists
 

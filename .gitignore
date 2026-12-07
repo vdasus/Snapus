@@ -18,5 +18,3 @@ TestResults/
 .NCrunch_*/
 *.ncrunchsolution.user
 
-# Rust
-/target/

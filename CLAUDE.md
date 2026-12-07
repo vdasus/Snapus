@@ -4,25 +4,23 @@ Small screen-capture utility for Windows 10/11 x64: hotkey, select an area, mark
 
 ## Build, test, run
 
-On this machine (WSL; Windows-side Rust is blocked, see `docs/GOTCHAS.md`):
+The .NET SDK is on the Windows side, not in WSL; run `dotnet` through `cmd.exe` with `TEMP`/`TMP` set to `%LOCALAPPDATA%\Temp` (AppLocker, see `docs/GOTCHAS.md`).
 
 ```
-export PATH=$HOME/.cargo/bin:$HOME/opt/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin:$PATH
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=$HOME/opt/zigcc
-cargo test --target x86_64-pc-windows-gnullvm
-cargo build --release --target x86_64-pc-windows-gnullvm
-target/x86_64-pc-windows-gnullvm/release/snapus.exe --selftest 'C:\REPO\vdasus\Snapus\temp\selftest.png'
+dotnet test --solution Snapus.slnx
+dotnet publish src\Snapus -c Release -p:IlcUseEnvironmentalTools=true -o temp\publish
+temp\publish\Snapus.exe --selftest=C:\REPO\vdasus\Snapus\temp\selftest.png
 bash scripts/test-next-version.sh
 ```
 
-WSL runs the Windows test binaries directly. CI (`.github/workflows/build.yml`) builds with MSVC on `windows-latest` and releases on push to `main`; versioning is in the README.
+Publish locally only after `vcvarsall.bat amd64`, from a `.cmd` file under `%LOCALAPPDATA%\Temp`; run the tests without vcvars. CI (`.github/workflows/build.yml`) tests and publishes on `windows-latest` and releases on push to `main`; versioning is in the README.
 
 ## Environment
 
-- **Runtime / SDK**: Rust stable (1.100.1 at setup), edition 2024; `windows` and `windows-numerics` 0.101 (Win32, Direct2D, DirectWrite, WIC). CI target `x86_64-pc-windows-msvc`, local target `x86_64-pc-windows-gnullvm`; both static CRT (`.cargo/config.toml`).
-- **Tools**: in WSL: rustup in `~/.cargo`, llvm-mingw 20261202 in `~/opt` (Windows linker), Zig 0.17.1 in `~/opt` with the wrapper `~/opt/zigcc` (Linux linker for build scripts and proc-macros; WSL has no `libc6-dev`). GitHub Actions for releases; `gh` for the repo.
+- **Runtime / SDK**: .NET 10 SDK (Windows), `net10.0-windows`, `win-x64`, NativeAOT (`PublishAot`, size-optimized). CsWin32 0.3.371 (`NativeMethods.txt`, `allowMarshaling: false`) for Win32, Direct2D, DirectWrite, WIC; Optionus for the command line. Tests: xUnit v3 on Microsoft.Testing.Platform (`global.json`), FluentAssertions 7, AutoFixture, NSubstitute.
+- **Tools**: Visual Studio 18 with *Desktop development with C++* (AOT linker). GitHub Actions for releases; `gh` for the repo. The former Rust version lives in git-ignored `temp/SnapusRust` for reference only.
 - **Services**: none. The app makes no network calls.
-- **Configuration**: `Snapus.ini` next to the exe if present or if the exe folder is writable, otherwise `%APPDATA%\Snapus\Snapus.ini`. No secrets. Version: `SNAPUS_VERSION` at build time (set by CI), else `Cargo.toml` version + `-dev`.
+- **Configuration**: `Snapus.ini` next to the exe if present or if the exe folder is writable, otherwise `%APPDATA%\Snapus\Snapus.ini`. No secrets. Version: `-p:Version` at publish time (set by CI), else `0.0.0-dev`.
 - **Deploy target**: portable `Snapus.exe` from GitHub Releases, no installer; optional autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
 ## Project wiki

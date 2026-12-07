@@ -1,9 +1,0 @@
-# Cross-build from Linux/WSL with llvm-mingw (https://github.com/mstorsjo/llvm-mingw) on PATH:
-#   cargo build --release --target x86_64-pc-windows-gnullvm
-[target.x86_64-pc-windows-gnullvm]
-linker = "x86_64-w64-mingw32-clang"
-rustflags = ["-C", "target-feature=+crt-static"]
-
-# CI and native Windows builds: no vcruntime DLL next to the exe.
-[target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
