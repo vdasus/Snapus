@@ -15,7 +15,14 @@ Snapus is a small screen-capture utility for Windows 10/11 (x64). Press a hotkey
 3. Mark it up with the toolbar or the keys below.
 4. **Enter**, **Ctrl+Enter** or **Ctrl+C** copies the image and closes; **Ctrl+S** saves a PNG (and copies it); **Esc** cancels.
 
-On Windows 11, PrintScreen opens Snipping Tool by default. If Snapus reports the hotkey as taken, turn off *Settings > Accessibility > Keyboard > Use the Print screen key to open screen capture*, or set another `Hotkey` in `Snapus.ini`. Some keyboards (for example Logitech MX Keys S) send Win+Shift+S from their screenshot key instead of PrintScreen; that combination always opens Snipping Tool, so use Fn with that key, remap it to PrintScreen in the keyboard software, or set another `Hotkey`. The tray menu and tooltip show whether the hotkey is registered.
+On Windows 11, PrintScreen opens Snipping Tool by default. If Snapus reports the hotkey as taken, turn off *Settings > Accessibility > Keyboard > Use the Print screen key to open screen capture*, or set another `Hotkey` in `Snapus.ini`. The tray menu and tooltip show whether the hotkey is registered.
+
+Win+Shift+S always opens Snipping Tool: Windows takes it before any application, so Snapus cannot register it as `Hotkey`. To start Snapus with Win+Shift+S:
+
+- Use [PowerToys](https://learn.microsoft.com/windows/powertoys/) Keyboard Manager: *Remap a shortcut* from Win+Shift+S to the Snapus `Hotkey` (PrintScreen by default).
+- Or set another `Hotkey` in `Snapus.ini`, for example `Ctrl+Shift+F12`.
+
+Some keyboards (for example Logitech MX Keys S) send Win+Shift+S from their screenshot key instead of PrintScreen. Remap that combination with PowerToys as above, press Fn with the key, or remap the key to PrintScreen in the keyboard software.
 
 | Key | Action |
 |-----|--------|
@@ -39,7 +46,7 @@ The raw capture never reaches the clipboard: only the edited image does, and onl
 
 | Key | Example | Meaning |
 |-----|---------|---------|
-| `Hotkey` | `Ctrl+Shift+PrintScreen` | Modifiers `Ctrl`, `Alt`, `Shift`, `Win`; key `PrintScreen`, `Pause`, `F1`-`F24`, `A`-`Z`, `0`-`9` |
+| `Hotkey` | `PrintScreen` | Modifiers `Ctrl`, `Alt`, `Shift`, `Win`; key `PrintScreen`, `Pause`, `F1`-`F24`, `A`-`Z`, `0`-`9` |
 | `LastFolder` | `C:\Shots` | Folder of the last save |
 | `Color`, `CustomColor` | `#E53935` | Drawing colour, last custom colour |
 | `CustomColors` | `#FFFFFF,...` | The 16 custom colours of the colour dialog |
