@@ -99,6 +99,33 @@ internal sealed record Settings
         return sb.ToString();
     }
 
+    /// <summary>
+    /// <see cref="ToIni"/> merged into an existing file: known keys get the current values in place,
+    /// comments and unknown lines stay, keys the file lacks are appended.
+    /// </summary>
+    public string MergeInto(string existing)
+    {
+        if (existing.Trim().Length == 0)
+            return ToIni();
+        static string? Key(string line)
+        {
+            var t = line.Trim();
+            var eq = t.IndexOf('=');
+            return t.Length == 0 || t[0] is ';' or '#' or '[' || eq < 0 ? null : t[..eq].Trim().ToLowerInvariant();
+        }
+        var fresh = ToIni().Split("\r\n").Where(l => Key(l) is not null).ToDictionary(l => Key(l)!);
+        var used = new HashSet<string>();
+        var lines = existing.Replace("\r\n", "\n").TrimEnd('\n').Split('\n').ToList();
+        for (var i = 0; i < lines.Count; i++)
+            if (Key(lines[i]) is { } k && fresh.TryGetValue(k, out var line))
+            {
+                lines[i] = line;
+                used.Add(k);
+            }
+        lines.AddRange(fresh.Where(f => !used.Contains(f.Key)).Select(f => f.Value));
+        return string.Join("\r\n", lines) + "\r\n";
+    }
+
     /// <summary>Snapus.ini next to the exe if it exists or can be created there; otherwise in %APPDATA%\Snapus.</summary>
     public static string? ChoosePath(string exeDir, string? appData, Func<string, bool> exists, Func<string, bool> canCreate)
     {

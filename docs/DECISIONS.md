@@ -87,3 +87,7 @@ The toolbar has two rows: tools, Undo and Close on top; colours, size and Border
 ## 2026-12-11 Accent colour is a setting
 
 `AccentColor` in `Snapus.ini` sets the selection outline and the active toolbar buttons; default `#1E88E5` (the former fixed blue). **Why:** the user prefers dark green and wants to change it without a rebuild; the drawing colour stays a separate setting.
+
+## 2026-12-11 Snapus.ini keeps hand edits
+
+Snapus writes `Snapus.ini` only when its own settings changed, and merges the values into the existing file: comments, commented-out keys and unknown lines stay; missing keys are appended. **Why:** a full rewrite on exit dropped the user's comments and any edit made after the last capture. Rejected: rewriting the whole file from `ToIni()`.

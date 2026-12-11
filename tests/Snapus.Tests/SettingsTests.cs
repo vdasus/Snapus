@@ -57,6 +57,31 @@ public sealed class SettingsTests
     [Fact]
     [Trait("Category", "Unit")]
     [Trait("Area", "Settings")]
+    public void MergeInto_KeepsCommentsAndUnknownLinesAndUpdatesValues()
+    {
+        var s = new Settings { AccentColor = 0x1B5E20, Size = 2 };
+
+        var text = s.MergeInto("[Snapus]\r\nAccentColor=#2E7D32\n;AccentColor=#2E7D32\nFoo=bar\nSize=1\n");
+
+        var lines = text.Split("\r\n");
+        lines.Take(5).Should().Equal("[Snapus]", "AccentColor=#1B5E20", ";AccentColor=#2E7D32", "Foo=bar", "Size=3");
+        lines.Should().Contain("Hotkey=PrintScreen").And.ContainSingle(l => l.StartsWith("AccentColor="));
+        Settings.Parse(text).Should().Be(s);
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Settings")]
+    public void MergeInto_EmptyFileGivesFullIni()
+    {
+        var s = new Settings { Hotkey = "Ctrl+F9" };
+
+        s.MergeInto("").Should().Be(s.ToIni());
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Settings")]
     public void ChoosePath_PrefersExistingFileNextToExe()
     {
         var exists = Substitute.For<Func<string, bool>>();

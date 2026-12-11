@@ -28,6 +28,7 @@ internal static unsafe class Program
     private static HWND main;
     private static string? ini;
     private static Settings settings = new();
+    private static Settings saved = new();
     private static string? registeredHotkey;
     /// <summary>Shown in the tray tooltip and menu, so a failed hotkey is visible even when notifications are off.</summary>
     public static string HotkeyStatus { get; private set; } = "";
@@ -56,22 +57,27 @@ internal static unsafe class Program
     {
         try
         {
-            settings = Settings.Parse(ini is null ? "" : File.ReadAllText(ini));
+            settings = Settings.Parse(ini is null || !File.Exists(ini) ? "" : File.ReadAllText(ini));
         }
         catch (IOException)
         {
             settings = new Settings();
         }
+        saved = Copy(settings);
     }
+
+    private static Settings Copy(Settings s) => s with { CustomColors = (uint[])s.CustomColors.Clone() };
 
     private static void SaveSettings()
     {
-        if (ini is null)
+        // Unchanged settings are not written: edits made to the file since the last load stay.
+        if (ini is null || (settings.Equals(saved) && File.Exists(ini)))
             return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ini)!);
-            File.WriteAllText(ini, settings.ToIni());
+            File.WriteAllText(ini, settings.MergeInto(File.Exists(ini) ? File.ReadAllText(ini) : ""));
+            saved = Copy(settings);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
