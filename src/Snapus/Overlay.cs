@@ -416,7 +416,7 @@ internal sealed unsafe class Overlay : IDisposable
                 }
                 else
                 {
-                    sb->SetColor(Gfx.ColorF(0x1E88E5, 1f));
+                    sb->SetColor(Gfx.ColorF(s.AccentColor, 1f));
                     var br = Gfx.RectF(l - 0.5f, t - 0.5f, rr + 0.5f, b + 0.5f);
                     rt->DrawRectangle(&br, brush, 1f, null);
                 }
@@ -473,7 +473,7 @@ internal sealed unsafe class Overlay : IDisposable
             };
             if (active || b.Kind is BtnKind.Save or BtnKind.Copy)
             {
-                sb->SetColor(Gfx.ColorF(active ? 0x1E88E5u : 0x2B2B2Bu, 1f));
+                sb->SetColor(Gfx.ColorF(active ? s.AccentColor : 0x2B2B2Bu, 1f));
                 rt->FillRectangle(&f, brush);
             }
             var text = b.Kind switch

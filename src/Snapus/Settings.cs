@@ -20,6 +20,8 @@ internal sealed record Settings
     /// <summary>Colours are 0xRRGGBB.</summary>
     public uint Color { get; set; } = 0xE53935;
     public uint CustomColor { get; set; } = 0x808080;
+    /// <summary>Selection outline and the active toolbar buttons.</summary>
+    public uint AccentColor { get; set; } = 0x1E88E5;
     public uint[] CustomColors { get; set; } = Enumerable.Repeat(0xFFFFFFu, 16).ToArray();
     /// <summary>Index into LineWidths and TextSizes.</summary>
     public int Size { get; set; } = 1;
@@ -28,7 +30,7 @@ internal sealed record Settings
 
     public bool Equals(Settings? other) =>
         other is not null && Hotkey == other.Hotkey && LastFolder == other.LastFolder && Color == other.Color
-        && CustomColor == other.CustomColor && CustomColors.SequenceEqual(other.CustomColors) && Size == other.Size
+        && CustomColor == other.CustomColor && AccentColor == other.AccentColor && CustomColors.SequenceEqual(other.CustomColors) && Size == other.Size
         && BorderOn == other.BorderOn && BorderWidth == other.BorderWidth;
 
     public override int GetHashCode() => HashCode.Combine(Hotkey, LastFolder, Color, Size, BorderOn, BorderWidth);
@@ -65,6 +67,7 @@ internal sealed record Settings
                 case "lastfolder": s.LastFolder = v; break;
                 case "color": s.Color = ParseColor(v) ?? s.Color; break;
                 case "customcolor": s.CustomColor = ParseColor(v) ?? s.CustomColor; break;
+                case "accentcolor": s.AccentColor = ParseColor(v) ?? s.AccentColor; break;
                 case "customcolors":
                     var parts = v.Split(',');
                     for (var i = 0; i < Math.Min(16, parts.Length); i++)
@@ -87,6 +90,7 @@ internal sealed record Settings
         sb.Append(CultureInfo.InvariantCulture, $"LastFolder={LastFolder}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Color=#{Color:X6}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"CustomColor=#{CustomColor:X6}\r\n");
+        sb.Append(CultureInfo.InvariantCulture, $"AccentColor=#{AccentColor:X6}\r\n");
         sb.Append("CustomColors=").Append(string.Join(",", CustomColors.Select(c => $"#{c:X6}"))).Append("\r\n");
         sb.Append("; Line width and text size: 1, 2 or 3.\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Size={Size + 1}\r\n");

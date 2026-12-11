@@ -11,13 +11,14 @@ public sealed class SettingsTests
     public void Parse_ReadsEveryKey()
     {
         var s = Settings.Parse(
-            "[Snapus]\nHotkey=Ctrl+F9\nLastFolder=C:\\Shots\nColor=#112233\nCustomColor=#445566\n"
+            "[Snapus]\nHotkey=Ctrl+F9\nLastFolder=C:\\Shots\nColor=#112233\nCustomColor=#445566\nAccentColor=#1B5E20\n"
             + "CustomColors=#000001,#000002\nSize=3\nBorder=1\nBorderColor=#ABCDEF\nBorderWidth=5\n");
 
         s.Hotkey.Should().Be("Ctrl+F9");
         s.LastFolder.Should().Be("C:\\Shots");
         s.Color.Should().Be(0x112233u);
         s.CustomColor.Should().Be(0x445566u);
+        s.AccentColor.Should().Be(0x1B5E20u);
         s.CustomColors.Take(3).Should().Equal(1u, 2u, 0xFFFFFFu);
         s.Size.Should().Be(2);
         s.BorderOn.Should().BeTrue();
@@ -29,7 +30,7 @@ public sealed class SettingsTests
     [Trait("Area", "Settings")]
     public void Parse_KeepsDefaultsOnBadValues()
     {
-        var s = Settings.Parse("Hotkey=Ctrl+Nope\nColor=red\nSize=9\nBorderWidth=0\nBorder=maybe\n");
+        var s = Settings.Parse("Hotkey=Ctrl+Nope\nColor=red\nAccentColor=#12345\nSize=9\nBorderWidth=0\nBorder=maybe\n");
 
         s.Should().Be(new Settings());
     }
@@ -46,6 +47,7 @@ public sealed class SettingsTests
             LastFolder = "D:\\" + fixture.Create<string>(),
             Size = 0,
             BorderOn = true,
+            AccentColor = 0x2E7D32,
         };
         s.CustomColors[15] = 0x654321;
 

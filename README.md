@@ -49,6 +49,7 @@ The raw capture never reaches the clipboard: only the edited image does, and onl
 | `Hotkey` | `PrintScreen` | Modifiers `Ctrl`, `Alt`, `Shift`, `Win`; key `PrintScreen`, `Pause`, `F1`-`F24`, `A`-`Z`, `0`-`9` |
 | `LastFolder` | `C:\Shots` | Folder of the last save |
 | `Color`, `CustomColor` | `#E53935` | Drawing colour, last custom colour |
+| `AccentColor` | `#1E88E5` | Selection outline and active toolbar buttons, for example `#2E7D32` for dark green |
 | `CustomColors` | `#FFFFFF,...` | The 16 custom colours of the colour dialog |
 | `Size` | `2` | Line width and text size: 1, 2 or 3 |
 | `Border`, `BorderWidth` | `1`, `2` | Border on/off, width in pixels; the border takes the drawing colour |

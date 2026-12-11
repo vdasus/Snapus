@@ -83,3 +83,7 @@ The border is drawn in the current drawing colour; the separate border colour (S
 ## 2026-12-11 Toolbar in two rows
 
 The toolbar has two rows: tools, Undo and Close on top; colours, size and Border below. Save and Copy are tall buttons across both rows on the right, Copy in the far right corner. **Why:** the single row was about 920 px wide and looked out of place on a two-monitor setup; Copy is used most and a corner button is the easiest to hit with the mouse. Rejected: Copy and Save in the top row (variant B) and Undo/Save/Copy in the bottom row (variant A).
+
+## 2026-12-11 Accent colour is a setting
+
+`AccentColor` in `Snapus.ini` sets the selection outline and the active toolbar buttons; default `#1E88E5` (the former fixed blue). **Why:** the user prefers dark green and wants to change it without a rebuild; the drawing colour stays a separate setting.
