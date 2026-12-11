@@ -5,7 +5,6 @@ import math, os, random, sys
 from PIL import Image, ImageDraw, ImageFont
 
 W, H, CAP_H = 960, 540, 40
-BAR_H = 30
 BLUE, RED, DARK = (0x1E, 0x88, 0xE5), (0xE5, 0x39, 0x35), (0x20, 0x20, 0x20)
 PALETTE = [0x000000, 0xFFFFFF, 0xE53935, 0xFB8C00, 0xFDD835, 0x43A047, 0x1E88E5, 0x8E24AA]
 
@@ -82,41 +81,56 @@ def arrow(d, a, b, width, color):
     d.polygon([b, (bx + px, by + py), (bx - px, by - py)], fill=color)
 
 TOOLS = ["Pixel", "Rect", "Fill", "Line", "Arrow", "Free", "Text"]
+ROW_H = 24
+BAR_H = 3 + ROW_H + 2 + ROW_H + 3
 
 def toolbar(d, sel, tool, border, pressed=None):
-    items = [(46, ("tool", t)) for t in TOOLS] + [(54, ("border", None)), (8, None)]
-    items += [(22, ("color", c)) for c in PALETTE] + [(22, ("color", 0x808080)), (24, ("btn", "…")), (8, None)]
-    items += [(24, ("size", s)) for s in "SML"] + [(8, None)]
-    items += [(44, ("btn", k)) for k in ("Undo", "Save", "Copy")] + [(28, ("btn", "✕"))]
-    total = sum(w + 2 for w, _ in items) + 4
+    """Mirrors Overlay.LayoutToolbar: two rows on the left, tall Save and Copy on the right."""
+    top = [(46, ("tool", t)) for t in TOOLS]
+    top_right = [(44, ("btn", "Undo")), (28, ("btn", "✕"))]
+    bottom = [(22, ("color", c)) for c in PALETTE] + [(22, ("color", 0x808080)), (24, ("btn", "…")), (8, None)]
+    bottom += [(24, ("size", s)) for s in "SML"] + [(8, None), (54, ("border", None))]
+    width = lambda items: sum(w + 2 for w, _ in items)
+    left = max(width(top) + 10 + width(top_right), width(bottom))
+    total = left + 10 + 2 * (52 + 2) + 4
     bw = 3 if border else 0
     y = sel[3] + bw + 8
     if y + BAR_H > H:
         y = sel[1] - bw - 8 - BAR_H
-    x = min(max(sel[0], 0), max(W - total, 0)) + 4
-    d.rectangle([x - 4, y, x - 4 + total, y + BAR_H], fill=DARK)
-    for w, it in items:
-        if it:
-            kind, v = it
-            r = [x, y + 3, x + w - 1, y + BAR_H - 4]
-            if kind == "color":
-                d.rectangle([r[0] + 2, r[1] + 2, r[2] - 2, r[3] - 2], fill=rgb(v))
-                ring = (255, 255, 255) if v == 0xE53935 else (96, 96, 96)
-                d.rectangle([r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1], outline=ring, width=2 if v == 0xE53935 else 1)
-            else:
-                active = (kind == "tool" and v == tool) or (kind == "border" and border) or (kind == "size" and v == "M") \
-                    or (kind == "btn" and v == pressed)
-                if active:
-                    d.rectangle(r, fill=BLUE)
-                if v == "✕":  # drawn: the fallback fonts lack the glyph
-                    cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
-                    d.line([(cx - 4, cy - 4), (cx + 4, cy + 4)], fill="white", width=1)
-                    d.line([(cx - 4, cy + 4), (cx + 4, cy - 4)], fill="white", width=1)
-                    x += w + 2
-                    continue
-                label = {"tool": v, "border": "Border", "size": v, "btn": v}[kind]
-                d.text(((r[0] + r[2]) / 2, (r[1] + r[3]) / 2), label, font=UI, fill="white", anchor="mm")
-        x += w + 2
+    x0 = min(max(sel[0], 0), max(W - total, 0)) + 4
+    tall = x0 + left + 8
+    d.rectangle([x0 - 4, y, tall + 106 + 4, y + BAR_H], fill=DARK)
+
+    def button(r, it):
+        kind, v = it
+        if kind == "color":
+            d.rectangle([r[0] + 2, r[1] + 2, r[2] - 2, r[3] - 2], fill=rgb(v))
+            ring = (255, 255, 255) if v == 0xE53935 else (96, 96, 96)
+            d.rectangle([r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1], outline=ring, width=2 if v == 0xE53935 else 1)
+            return
+        active = (kind == "tool" and v == tool) or (kind == "border" and border) or (kind == "size" and v == "M") \
+            or (kind == "btn" and v == pressed)
+        if active or v in ("Save", "Copy"):
+            d.rectangle(r, fill=BLUE if active else (0x2B, 0x2B, 0x2B))
+        cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+        if v == "✕":  # drawn: the fallback fonts lack the glyph
+            d.line([(cx - 4, cy - 4), (cx + 4, cy + 4)], fill="white", width=1)
+            d.line([(cx - 4, cy + 4), (cx + 4, cy - 4)], fill="white", width=1)
+            return
+        label = {"tool": v, "border": "Border", "size": v, "btn": v}[kind]
+        d.text((cx, cy), label, font=UI, fill="white", anchor="mm")
+
+    def row(items, x, ty):
+        for w, it in items:
+            if it:
+                button([x, ty, x + w - 1, ty + ROW_H - 1], it)
+            x += w + 2
+
+    row(top, x0, y + 3)
+    row(top_right, x0 + left - width(top_right), y + 3)
+    row(bottom, x0, y + 5 + ROW_H)
+    button([tall, y + 3, tall + 51, y + BAR_H - 4], ("btn", "Save"))
+    button([tall + 54, y + 3, tall + 105, y + BAR_H - 4], ("btn", "Copy"))
 
 def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed=None, caption="", cursor=None):
     im = base.copy()
