@@ -79,3 +79,7 @@ MSBuild writes `BuildInfo.VERSION` from `$(Version)` before compilation; CI sets
 ## 2026-12-07 Border takes the drawing colour
 
 The border is drawn in the current drawing colour; the separate border colour (Shift+click on a swatch, `BorderColor` in `Snapus.ini`) is removed. An old `BorderColor` line in the ini is ignored. **Why:** users set a colour and saw the border stay black, because only Shift+click changed it; one colour is what users expect.
+
+## 2026-12-11 Toolbar in two rows
+
+The toolbar has two rows: tools, Undo and Close on top; colours, size and Border below. Save and Copy are tall buttons across both rows on the right, Copy in the far right corner. **Why:** the single row was about 920 px wide and looked out of place on a two-monitor setup; Copy is used most and a corner button is the easiest to hit with the mouse. Rejected: Copy and Save in the top row (variant B) and Undo/Save/Copy in the bottom row (variant A).

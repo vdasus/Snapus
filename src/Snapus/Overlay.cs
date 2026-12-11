@@ -14,7 +14,8 @@ internal enum After { Nothing, Close, Copy, Save, PickColor }
 internal sealed unsafe class Overlay : IDisposable
 {
     public static readonly uint[] Palette = [0x000000, 0xFFFFFF, 0xE53935, 0xFB8C00, 0xFDD835, 0x43A047, 0x1E88E5, 0x8E24AA];
-    private const int BAR_H = 30;
+    private const int ROW_H = 24;
+    private const int BAR_H = 3 + ROW_H + 2 + ROW_H + 3;
 
     private enum BtnKind { Tool, Border, Color, Custom, Pick, Size, Undo, Save, Copy, Close }
 
@@ -330,24 +331,25 @@ internal sealed unsafe class Overlay : IDisposable
         buttons.Clear();
         if (Editing is not { } area)
             return;
+        // Two rows on the left; Save and Copy span both rows on the right, Copy in the far corner.
         // A null button is a spacer between groups.
-        var items = new List<(int W, Btn? B)>();
+        var top = new List<(int W, Btn? B)>();
         foreach (var t in new[] { Tool.Pixelate, Tool.Rect, Tool.Fill, Tool.Line, Tool.Arrow, Tool.Free, Tool.Text })
-            items.Add((46, new Btn(BtnKind.Tool, Tool: t)));
-        items.Add((54, new Btn(BtnKind.Border)));
-        items.Add((8, null));
+            top.Add((46, new Btn(BtnKind.Tool, Tool: t)));
+        var topRight = new List<(int W, Btn? B)> { (44, new Btn(BtnKind.Undo)), (28, new Btn(BtnKind.Close)) };
+        var bottom = new List<(int W, Btn? B)>();
         foreach (var c in Palette)
-            items.Add((22, new Btn(BtnKind.Color, Color: c)));
-        items.Add((22, new Btn(BtnKind.Custom)));
-        items.Add((24, new Btn(BtnKind.Pick)));
-        items.Add((8, null));
+            bottom.Add((22, new Btn(BtnKind.Color, Color: c)));
+        bottom.Add((22, new Btn(BtnKind.Custom)));
+        bottom.Add((24, new Btn(BtnKind.Pick)));
+        bottom.Add((8, null));
         for (var i = 0; i < 3; i++)
-            items.Add((24, new Btn(BtnKind.Size, Size: i)));
-        items.Add((8, null));
-        foreach (var k in new[] { BtnKind.Undo, BtnKind.Save, BtnKind.Copy })
-            items.Add((44, new Btn(k)));
-        items.Add((28, new Btn(BtnKind.Close)));
-        var total = items.Sum(i => i.W + 2) + 4;
+            bottom.Add((24, new Btn(BtnKind.Size, Size: i)));
+        bottom.Add((8, null));
+        bottom.Add((54, new Btn(BtnKind.Border)));
+        static int Width(List<(int W, Btn? B)> items) => items.Sum(i => i.W + 2);
+        var left = Math.Max(Width(top) + 10 + Width(topRight), Width(bottom));
+        var total = left + 10 + 2 * (52 + 2) + 4;
         var bw = s.BorderOn ? (int)s.BorderWidth : 0;
         var y = area.B + bw + 8;
         if (y + BAR_H > Cap.H)
@@ -355,13 +357,23 @@ internal sealed unsafe class Overlay : IDisposable
         if (y < 0)
             y = area.B - BAR_H - 8;
         // shortcut: clamps to the virtual screen bounds only; a gap between monitors can hide the bar.
-        var x = Math.Clamp(area.L, 0, Math.Max(Cap.W - total, 0)) + 4;
-        foreach (var (w, b) in items)
+        var x0 = Math.Clamp(area.L, 0, Math.Max(Cap.W - total, 0)) + 4;
+        void Row(List<(int W, Btn? B)> items, int x, int ty)
         {
-            if (b is { } btn)
-                buttons.Add((new Rc(x, y + 3, x + w, y + BAR_H - 3), btn));
-            x += w + 2;
+            foreach (var (w, b) in items)
+            {
+                if (b is { } btn)
+                    buttons.Add((new Rc(x, ty, x + w, ty + ROW_H), btn));
+                x += w + 2;
+            }
         }
+        // Pixelate first and Copy last: PaintToolbar takes the bar's bounds from them.
+        Row(top, x0, y + 3);
+        Row(topRight, x0 + left - Width(topRight), y + 3);
+        Row(bottom, x0, y + 5 + ROW_H);
+        var tall = x0 + left + 8;
+        buttons.Add((new Rc(tall, y + 3, tall + 52, y + BAR_H - 3), new Btn(BtnKind.Save)));
+        buttons.Add((new Rc(tall + 54, y + 3, tall + 106, y + BAR_H - 3), new Btn(BtnKind.Copy)));
     }
 
     private void Text(string s, D2D_RECT_F r, ID2D1Brush* brush) =>
@@ -459,9 +471,9 @@ internal sealed unsafe class Overlay : IDisposable
                 BtnKind.Size => b.Size == s.Size,
                 _ => false,
             };
-            if (active)
+            if (active || b.Kind is BtnKind.Save or BtnKind.Copy)
             {
-                sb->SetColor(Gfx.ColorF(0x1E88E5, 1f));
+                sb->SetColor(Gfx.ColorF(active ? 0x1E88E5u : 0x2B2B2Bu, 1f));
                 rt->FillRectangle(&f, brush);
             }
             var text = b.Kind switch
