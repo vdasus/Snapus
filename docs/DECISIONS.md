@@ -91,3 +91,7 @@ The toolbar has two rows: tools, Undo and Close on top; colours, size and Border
 ## 2026-12-11 Snapus.ini keeps hand edits
 
 Snapus writes `Snapus.ini` only when its own settings changed, and merges the values into the existing file: comments, commented-out keys and unknown lines stay; missing keys are appended. **Why:** a full rewrite on exit dropped the user's comments and any edit made after the last capture. Rejected: rewriting the whole file from `ToIni()`.
+
+## 2026-12-12 Release 1.0.0 and the Release-As footer
+
+A `Release-As: X.Y.Z` footer in a commit message makes `scripts/next-version.sh` print that version instead of the computed one; the newest such commit wins. The early-stage warning is gone from the README. **Why:** the user declared the tool ready for 1.0, and the commit rules alone cannot leave 0.x (a breaking change only raises the minor version there). Rejected: tagging and releasing by hand, which would skip the CI NativeAOT build.

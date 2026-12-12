@@ -32,6 +32,9 @@ check "1.2.3" ""      "ci: workflow" "test: more"
 check "1.2.3" ""      "feature: not conventional"
 check ""      "0.1.0" "docs: a" $'\nfeat: as git log --format=%B%x00 separates commits'
 check "0.1.0" "0.1.1" $'\n\nfix: leading blank lines'
+check "0.6.1" "1.0.0" "docs: x" $'ci: y\n\nRelease-As: 1.0.0'
+check "0.6.1" "2.0.0" $'docs: newest\n\nRelease-As: 2.0.0' $'docs: older\n\nRelease-As: 1.0.0'
+check "0.6.1" "0.6.2" "fix: mentions Release-As: 9.9.9 in the subject only"
 
 # Against this repository's own history: must not fail, whatever it prints.
 bash "$here/next-version.sh" > /dev/null

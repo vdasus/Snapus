@@ -4,6 +4,7 @@
 #   next-version.sh                 read the last tag and the commits from git
 #   next-version.sh LAST FILE       LAST version ("" = no tag yet), FILE of NUL-separated commit messages
 # Rules: BREAKING CHANGE or "type!:" -> major (minor while 0.x); feat -> minor; fix, perf, refactor -> patch.
+# A "Release-As: X.Y.Z" footer sets the version outright (newest such commit wins), e.g. to leave 0.x.
 # The first release is 0.1.0.
 set -euo pipefail
 
@@ -17,8 +18,12 @@ else
 fi
 
 level=0 # 0 none, 1 patch, 2 minor, 3 major
+release_as=""
 while IFS= read -r -d '' msg; do
   msg=${msg#"${msg%%[![:space:]]*}"} # git log puts a newline after each NUL
+  if [[ -z $release_as && $msg =~ (^|$'\n')Release-As:\ *([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+    release_as=${BASH_REMATCH[2]}
+  fi
   subject=${msg%%$'\n'*}
   if [[ $subject =~ ^[a-z]+(\([^\)]*\))?!: ]] || [[ $msg == *"BREAKING CHANGE"* ]]; then
     l=3
@@ -32,6 +37,10 @@ while IFS= read -r -d '' msg; do
   (( l > level )) && level=$l
 done < <(messages "$@")
 
+if [ -n "$release_as" ]; then
+  echo "$release_as"
+  exit 0
+fi
 (( level == 0 )) && exit 0
 if [ -z "$last" ]; then
   echo "0.1.0"
