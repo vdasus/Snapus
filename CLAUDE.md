@@ -1,6 +1,6 @@
 # Snapus
 
-Small screen-capture utility for Windows 10/11 x64: hotkey, select an area, mark it up in place (pixelate, text, shapes, arrow, border), copy to the clipboard or save as PNG. Working prototype; see the README for keys and settings.
+Small screen-capture utility for Windows 10/11 x64: hotkey, select an area, mark it up in place (pixelate, text, shapes, arrow, border), copy to the clipboard or save as PNG. See the README for keys and settings.
 
 ## Build, test, run
 

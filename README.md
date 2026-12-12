@@ -1,7 +1,5 @@
 # Snapus
 
-> **Warning: early stage, not ready for everyday use.** This is a working prototype; expect rough edges and changes to keys and settings.
-
 Snapus is a small screen-capture utility for Windows 10/11 (x64). Press a hotkey, select an area, mark it up in place and copy the result to the clipboard or save it as PNG. One portable exe of about 2 MB (.NET NativeAOT, no runtime needed), no installer, no network access.
 
 ![Snapus: select an area, pixelate the card number, add an arrow, text and a border, copy](docs/demo.gif)
@@ -69,7 +67,7 @@ dotnet publish src/Snapus -c Release -o out
 
 ## Versions and releases
 
-Every push to `main` runs [build.yml](.github/workflows/build.yml). It computes the next version from the [Conventional Commits](https://www.conventionalcommits.org/) since the last `v*` tag ([scripts/next-version.sh](scripts/next-version.sh)): `feat` raises the minor version, `fix`, `perf` and `refactor` the patch version, `BREAKING CHANGE` or `type!:` the major version (the minor one while the version is 0.x). It then tags the commit and publishes `Snapus.exe` and `Snapus-<version>.zip` (the same exe, for browsers that block exe downloads) as a GitHub release. Commits of other types (`docs`, `chore`, `ci`, `test`) make no release. CI passes the version to `dotnet publish` as `-p:Version`; local builds show `0.0.0-dev`.
+Every push to `main` runs [build.yml](.github/workflows/build.yml). It computes the next version from the [Conventional Commits](https://www.conventionalcommits.org/) since the last `v*` tag ([scripts/next-version.sh](scripts/next-version.sh)): `feat` raises the minor version, `fix`, `perf` and `refactor` the patch version, `BREAKING CHANGE` or `type!:` the major version (the minor one while the version is 0.x). It then tags the commit and publishes `Snapus.exe` and `Snapus-<version>.zip` (the same exe, for browsers that block exe downloads) as a GitHub release. Commits of other types (`docs`, `chore`, `ci`, `test`) make no release. A `Release-As: X.Y.Z` footer in a commit message sets the version outright. CI passes the version to `dotnet publish` as `-p:Version`; local builds show `0.0.0-dev`.
 
 ## Manual test checklist
 
