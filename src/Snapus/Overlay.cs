@@ -3,6 +3,7 @@ using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Direct2D;
 using Windows.Win32.Graphics.Direct2D.Common;
 using Windows.Win32.Graphics.DirectWrite;
+using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace Snapus;
@@ -363,8 +364,7 @@ internal sealed unsafe class Overlay : IDisposable
         if (Waiting is not null)
         {
             // Banner at the cursor: the text row on top, the two answers below.
-            var bx = Math.Clamp(start.X - BANNER_W / 2, 0, Math.Max(Cap.W - BANNER_W, 0));
-            var by = Math.Clamp(start.Y - BAR_H / 2, 0, Math.Max(Cap.H - BAR_H, 0));
+            var (bx, by) = Geom.Place(start.X, start.Y, BANNER_W, BAR_H, MonitorAt(start.X, start.Y));
             var ry = by + 5 + ROW_H;
             buttons.Add((new Rc(bx + 4, ry, bx + 4 + 180, ry + ROW_H), new Btn(BtnKind.Keep)));
             buttons.Add((new Rc(bx + 4 + 184, ry, bx + 4 + 184 + 150, ry + ROW_H), new Btn(BtnKind.Drop)));
@@ -392,13 +392,14 @@ internal sealed unsafe class Overlay : IDisposable
         var left = Math.Max(Width(top) + 10 + Width(topRight), Width(bottom));
         var total = left + 10 + 2 * (52 + 2) + 4;
         var bw = s.BorderOn ? (int)s.BorderWidth : 0;
+        // Below the selection, else above, else inside, on the monitor under its bottom edge.
+        var m = MonitorAt(area.L + area.W / 2, area.B - 1);
         var y = area.B + bw + 8;
-        if (y + BAR_H > Cap.H)
+        if (y + BAR_H > m.B)
             y = area.T - bw - 8 - BAR_H;
-        if (y < 0)
+        if (y < m.T)
             y = area.B - BAR_H - 8;
-        // shortcut: clamps to the virtual screen bounds only; a gap between monitors can hide the bar.
-        var x0 = Math.Clamp(area.L, 0, Math.Max(Cap.W - total, 0)) + 4;
+        var x0 = Math.Clamp(area.L, m.L, Math.Max(m.R - total, m.L)) + 4;
         void Row(List<(int W, Btn? B)> items, int x, int ty)
         {
             foreach (var (w, b) in items)
@@ -415,6 +416,17 @@ internal sealed unsafe class Overlay : IDisposable
         var tall = x0 + left + 8;
         buttons.Add((new Rc(tall, y + 3, tall + 52, y + BAR_H - 3), new Btn(BtnKind.Save)));
         buttons.Add((new Rc(tall + 54, y + 3, tall + 106, y + BAR_H - 3), new Btn(BtnKind.Copy)));
+    }
+
+    /// <summary>The monitor at (<paramref name="x"/>, <paramref name="y"/>) in capture pixels; in a gap between monitors, the nearest one.</summary>
+    private Rc MonitorAt(int x, int y)
+    {
+        var mon = PInvoke.MonitorFromPoint(new System.Drawing.Point(x + Cap.X0, y + Cap.Y0), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        var mi = new MONITORINFO { cbSize = (uint)sizeof(MONITORINFO) };
+        if (!PInvoke.GetMonitorInfo(mon, &mi))
+            return new Rc(0, 0, Cap.W, Cap.H);
+        var r = mi.rcMonitor;
+        return new Rc(r.left - Cap.X0, r.top - Cap.Y0, r.right - Cap.X0, r.bottom - Cap.Y0);
     }
 
     private void Text(string s, D2D_RECT_F r, ID2D1Brush* brush) =>

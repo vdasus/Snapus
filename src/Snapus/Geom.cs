@@ -83,6 +83,10 @@ internal static class Geom
         return best.Color;
     }
 
+    /// <summary>Top-left corner for a box of <paramref name="w"/> x <paramref name="h"/> centred on (<paramref name="cx"/>, <paramref name="cy"/>), kept inside <paramref name="bounds"/> where it fits.</summary>
+    public static (int X, int Y) Place(int cx, int cy, int w, int h, Rc bounds) =>
+        (Math.Clamp(cx - w / 2, bounds.L, Math.Max(bounds.R - w, bounds.L)), Math.Clamp(cy - h / 2, bounds.T, Math.Max(bounds.B - h, bounds.T)));
+
     /// <summary>Pixelate a whole BGRA buffer of w x h in place: block averages plus per-block noise.</summary>
     public static void Pixelate(Span<byte> px, int w, int h, uint seed)
     {

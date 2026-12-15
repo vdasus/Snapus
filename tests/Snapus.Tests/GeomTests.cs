@@ -132,4 +132,17 @@ public sealed class GeomTests
         Geom.EdgeColor(3, 4, piece.Px).Should().Be(0x302010u);
     }
 
+    [Theory]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Geometry")]
+    [InlineData(1000, 500, 1000 - 50, 500 - 10)]
+    [InlineData(1910, 5, 1920 - 100, 0)]
+    [InlineData(1925, 1075, 1920 + 0, 1080 - 20)]
+    public void Place_CentresOnThePointAndStaysOnTheMonitor(int cx, int cy, int x, int y)
+    {
+        // Two monitors side by side; the box is placed on the one passed in.
+        var monitor = cx < 1920 ? new Rc(0, 0, 1920, 1080) : new Rc(1920, 0, 3840, 1080);
+
+        Geom.Place(cx, cy, 100, 20, monitor).Should().Be((x, y));
+    }
 }

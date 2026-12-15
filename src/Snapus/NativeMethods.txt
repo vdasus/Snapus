@@ -35,6 +35,8 @@ InvalidateRect
 LoadCursor
 LoadIcon
 MessageBox
+MonitorFromPoint
+GetMonitorInfo
 OpenClipboard
 PostMessage
 PostQuitMessage

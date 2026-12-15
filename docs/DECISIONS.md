@@ -103,3 +103,7 @@ Append (button, key N) flattens the current piece with its markup, closes the ov
 ## 2026-12-15 Append fills gaps with the edge colour
 
 The space right of a narrower appended piece takes the most frequent colour of that piece's right-most pixel column, measured before the border is added; `AppendFill=#RRGGBB` in `Snapus.ini` fixes the colour, and `auto`, an absent or commented-out key or an invalid value means the edge colour. This replaces the white padding of the Append decision above. **Why:** white gaps looked wrong next to dark-mode captures. Rejected: asking for a colour at each save (an extra step whose answer is usually obvious from the image) and a fill menu in the toolbar (another button for a rare case).
+
+## 2026-12-15 Banner and toolbar stay on one monitor
+
+The Append question banner is centred on the cursor and kept inside the monitor under it; the toolbar is kept inside the monitor under the bottom edge of the selection (`MonitorFromPoint`, nearest monitor in a gap). **Why:** clamping to the virtual screen rectangle could put them in a dead zone between monitors of different size or split them across two screens.
