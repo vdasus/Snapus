@@ -93,6 +93,10 @@ internal static unsafe class Sys
                 var spec = new COMDLG_FILTERSPEC { pszName = n, pszSpec = s };
                 dlg->SetFileTypes(1, &spec);
             }
+            // Without it a phone or other shell folder can be picked, and SIGDN_FILESYSPATH then fails.
+            FILEOPENDIALOGOPTIONS opts;
+            dlg->GetOptions(&opts);
+            dlg->SetOptions(opts | FILEOPENDIALOGOPTIONS.FOS_FORCEFILESYSTEM);
             dlg->SetDefaultExtension("png");
             dlg->SetFileName(name);
             if (folder.Length > 0)
