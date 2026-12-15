@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Snapus;
 
 internal readonly record struct Pt(float X, float Y);
@@ -39,6 +41,24 @@ internal static class Geom
 
     /// <summary>Size of the exported image with a border of <paramref name="border"/> px on each side.</summary>
     public static (int W, int H) WithBorder(int w, int h, int border) => (w + 2 * border, h + 2 * border);
+
+    /// <summary>BGRA pieces stacked top to bottom and left-aligned, gaps white, with a border of <paramref name="border"/> px in <paramref name="borderColor"/> (0xRRGGBB) around the whole.</summary>
+    public static (int W, int H, byte[] Px) Stack(IReadOnlyList<(int W, int H, byte[] Px)> pieces, int border, uint borderColor)
+    {
+        var (w, h) = WithBorder(pieces.Max(p => p.W), pieces.Sum(p => p.H), border);
+        var px = new byte[w * h * 4];
+        var all = MemoryMarshal.Cast<byte, uint>(px.AsSpan());
+        all.Fill(0xFF000000 | borderColor);
+        var y = border;
+        foreach (var (pw, ph, ppx) in pieces)
+            for (var row = 0; row < ph; row++, y++)
+            {
+                var line = all.Slice(y * w + border, w - 2 * border);
+                line.Fill(0xFFFFFFFF);
+                MemoryMarshal.Cast<byte, uint>(ppx.AsSpan(row * pw * 4, pw * 4)).CopyTo(line);
+            }
+        return (w, h, px);
+    }
 
     /// <summary>Pixelate a whole BGRA buffer of w x h in place: block averages plus per-block noise.</summary>
     public static void Pixelate(Span<byte> px, int w, int h, uint seed)

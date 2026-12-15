@@ -66,4 +66,42 @@ public sealed class GeomTests
             Pixel(x, y).Should().Equal(Pixel(0, 0));
         Pixel(0, 0).Should().OnlyContain(c => c >= 111 && c <= 144);
     }
+
+    private static (int W, int H, byte[] Px) Solid(int w, int h, byte b, byte g, byte r)
+    {
+        var px = new byte[w * h * 4];
+        for (var i = 0; i < px.Length; i += 4)
+            (px[i], px[i + 1], px[i + 2], px[i + 3]) = (b, g, r, 255);
+        return (w, h, px);
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Append")]
+    public void Stack_PutsPiecesBelowLeftAlignedWithWhiteGapAndBorder()
+    {
+        var (w, h, px) = Geom.Stack([Solid(4, 2, 10, 20, 30), Solid(2, 3, 40, 50, 60)], 1, 0xAABBCC);
+        byte[] Pixel(int x, int y) => px.AsSpan((y * w + x) * 4, 4).ToArray();
+
+        (w, h).Should().Be((6, 7));
+        Pixel(0, 0).Should().Equal(0xCC, 0xBB, 0xAA, 255);
+        Pixel(5, 6).Should().Equal(0xCC, 0xBB, 0xAA, 255);
+        Pixel(1, 1).Should().Equal(10, 20, 30, 255);
+        Pixel(4, 2).Should().Equal(10, 20, 30, 255);
+        Pixel(1, 3).Should().Equal(40, 50, 60, 255);
+        Pixel(2, 5).Should().Equal(40, 50, 60, 255);
+        Pixel(3, 3).Should().Equal(255, 255, 255, 255);
+        Pixel(4, 5).Should().Equal(255, 255, 255, 255);
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Append")]
+    public void Stack_SinglePieceWithoutBorderIsUnchanged()
+    {
+        var piece = Solid(3, 2, 1, 2, 3);
+        piece.Px[5] = 99;
+
+        Geom.Stack([piece], 0, 0).Px.Should().Equal(piece.Px);
+    }
 }

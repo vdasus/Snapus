@@ -186,7 +186,8 @@ internal static unsafe class Sys
         d.uFlags = NOTIFY_ICON_DATA_FLAGS.NIF_ICON | NOTIFY_ICON_DATA_FLAGS.NIF_MESSAGE | NOTIFY_ICON_DATA_FLAGS.NIF_TIP;
         d.uCallbackMessage = WM_APP_TRAY;
         d.hIcon = TrayIcon();
-        CopyWide(d.szTip.AsSpan(), $"Snapus {Program.VERSION}\n{Program.HotkeyStatus}");
+        var pending = Program.Pending > 0 ? $"\n{Program.Pending} appended, capture the next piece" : "";
+        CopyWide(d.szTip.AsSpan(), $"Snapus {Program.VERSION}\n{Program.HotkeyStatus}{pending}");
         PInvoke.Shell_NotifyIcon(add ? NOTIFY_ICON_MESSAGE.NIM_ADD : NOTIFY_ICON_MESSAGE.NIM_MODIFY, &d);
     }
 

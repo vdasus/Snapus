@@ -31,10 +31,13 @@ Some keyboards (for example Logitech MX Keys S) send Win+Shift+S from their scre
 | F | Freeform |
 | T | Text: click, type; Enter adds a line; Esc or a click elsewhere finishes |
 | B | Border around the image on/off |
+| N | Append: keep this piece and add the next capture below it |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Right click | Select the area again |
 
 Toolbar: a colour swatch sets the drawing colour, which the border uses too. **…** opens the system colour dialog. **S / M / L** set the line width and text size.
+
+**Append** (N) keeps the marked-up piece and closes the overlay. Scroll or switch windows, press the hotkey again and select the next piece: Copy or Save gives one image with the pieces stacked top to bottom, left-aligned, narrower pieces padded with white, and the border around the whole. The tray tooltip shows how many pieces are waiting. The next capture first asks whether to append below them (Enter) or start a new image (Del); Esc or Close drops all of them.
 
 The raw capture never reaches the clipboard: only the edited image does, and only when you confirm.
 

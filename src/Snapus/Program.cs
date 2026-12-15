@@ -33,6 +33,10 @@ internal static unsafe class Program
     /// <summary>Shown in the tray tooltip and menu, so a failed hotkey is visible even when notifications are off.</summary>
     public static string HotkeyStatus { get; private set; } = "";
     private static Overlay? overlay;
+    /// <summary>Pieces kept by Append, top to bottom; the next capture goes below them.</summary>
+    private static readonly List<(int W, int H, byte[] Px)> pieces = [];
+    public static int Pending => pieces.Count;
+    private static DateTime piecesSince;
     private static uint taskbarCreated;
 
     private static string? IniPath()
@@ -121,7 +125,12 @@ internal static unsafe class Program
             throw new InvalidOperationException("Could not create the overlay window.");
         try
         {
-            overlay = new Overlay(gfx, hwnd, cap);
+            // Waiting pieces may be forgotten ones: ask before anything joins them.
+            overlay = new Overlay(gfx, hwnd, cap)
+            {
+                Pending = pieces.Count,
+                Waiting = pieces.Count == 0 ? null : $"{pieces.Count} appended piece(s) waiting since {piecesSince:HH:mm}",
+            };
         }
         catch
         {
@@ -138,14 +147,21 @@ internal static unsafe class Program
         if (overlay is null)
             return null;
         overlay.CommitText();
-        if (overlay.Compose(gfx, settings) is not var (w, h, px))
+        if (overlay.Compose(gfx) is not { } piece)
             return null;
+        var (w, h, px) = Geom.Stack([.. pieces, piece], settings.BorderOn ? (int)settings.BorderWidth : 0, settings.Color);
         return (w, h, px, gfx.EncodePng(w, h, px));
     }
 
-    private static void CloseOverlay()
+    /// <summary>Closes the overlay; without <paramref name="keepPieces"/> the appended pieces are dropped too.</summary>
+    private static void CloseOverlay(bool keepPieces = false)
     {
         SaveSettings();
+        if (!keepPieces && pieces.Count > 0)
+        {
+            pieces.Clear();
+            Sys.TrayAdd(main, add: false);
+        }
         if (overlay is null)
             return;
         var o = overlay;
@@ -183,6 +199,23 @@ internal static unsafe class Program
                 settings.LastFolder = Path.GetDirectoryName(path) ?? settings.LastFolder;
                 Sys.SetClipboard(main, w, h, px, png);
                 CloseOverlay();
+                break;
+            case After.Append when overlay is { } o:
+                o.CommitText();
+                if (o.Compose(gfx) is not { } piece)
+                    return;
+                if (pieces.Count == 0)
+                    piecesSince = DateTime.Now;
+                pieces.Add(piece);
+                CloseOverlay(keepPieces: true);
+                Sys.TrayAdd(main, add: false);
+                break;
+            case After.DropPieces when overlay is { } o:
+                pieces.Clear();
+                Sys.TrayAdd(main, add: false);
+                o.Pending = 0;
+                o.Waiting = null;
+                PInvoke.InvalidateRect(o.Hwnd, (RECT?)null, false);
                 break;
             case After.PickColor when overlay is { } o:
                 if (Sys.ChooseColor(o.Hwnd, settings.CustomColor, settings.CustomColors) is { } c)
@@ -365,7 +398,7 @@ internal static unsafe class Program
         }
     }
 
-    /// <summary>Headless check of capture, every drawing step, border and PNG encoding; writes the PNG to <paramref name="output"/>.</summary>
+    /// <summary>Headless check of capture, every drawing step, Append stacking, border and PNG encoding; writes the PNG to <paramref name="output"/>.</summary>
     private static void SelfTest(string output)
     {
         using var g = new Gfx();
@@ -388,7 +421,9 @@ internal static unsafe class Program
         };
         var hide = new Rc(area.L + 100, area.T + 10, area.L + 520, area.T + 70);
         ops.Add(g.MakePatch(cap, ops, hide, 12345));
-        var (fw, fh, px) = g.Compose(cap, ops, area, 4, 0xE53935);
+        var top = g.Compose(cap, ops, area, 0, 0);
+        var below = g.Compose(cap, [], new Rc(area.L, area.T, area.L + w / 2, area.T + h / 3), 0, 0);
+        var (fw, fh, px) = Geom.Stack([top, below], 4, 0xE53935);
         File.WriteAllBytes(output, g.EncodePng(fw, fh, px));
     }
 

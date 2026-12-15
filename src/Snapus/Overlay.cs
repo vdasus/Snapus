@@ -8,7 +8,7 @@ using Windows.Win32.UI.Input.KeyboardAndMouse;
 namespace Snapus;
 
 /// <summary>What the caller must do after an overlay event.</summary>
-internal enum After { Nothing, Close, Copy, Save, PickColor }
+internal enum After { Nothing, Close, Copy, Save, PickColor, Append, DropPieces }
 
 /// <summary>The capture overlay: frozen screen, area selection, in-place editing and the toolbar.</summary>
 internal sealed unsafe class Overlay : IDisposable
@@ -16,14 +16,19 @@ internal sealed unsafe class Overlay : IDisposable
     public static readonly uint[] Palette = [0x000000, 0xFFFFFF, 0xE53935, 0xFB8C00, 0xFDD835, 0x43A047, 0x1E88E5, 0x8E24AA];
     private const int ROW_H = 24;
     private const int BAR_H = 3 + ROW_H + 2 + ROW_H + 3;
+    private const int BANNER_W = 420;
 
-    private enum BtnKind { Tool, Border, Color, Custom, Pick, Size, Undo, Save, Copy, Close }
+    private enum BtnKind { Tool, Border, Color, Custom, Pick, Size, Append, Undo, Save, Copy, Close, Keep, Drop }
 
     private readonly record struct Btn(BtnKind Kind, Tool Tool = default, uint Color = 0, int Size = 0);
 
     public HWND Hwnd { get; }
     public Capture Cap { get; }
     public List<Op> Ops { get; } = [];
+    /// <summary>Pieces already appended in this capture series; the result goes below them.</summary>
+    public int Pending { get; set; }
+    /// <summary>Question about waiting pieces; while set, selection is blocked until the user keeps or drops them.</summary>
+    public string? Waiting { get; set; }
 
     private ID2D1HwndRenderTarget* hrt;
     private ID2D1Bitmap* shot;
@@ -37,6 +42,7 @@ internal sealed unsafe class Overlay : IDisposable
     private bool typing;
     private Tool tool = Tool.Rect;
     private uint seed = (uint)Environment.TickCount;
+    private readonly (int X, int Y) start;
 
     private ID2D1RenderTarget* Rt => (ID2D1RenderTarget*)hrt;
 
@@ -44,6 +50,8 @@ internal sealed unsafe class Overlay : IDisposable
     {
         Hwnd = hwnd;
         Cap = cap;
+        PInvoke.GetCursorPos(out var cur);
+        start = (cur.X - cap.X0, cur.Y - cap.Y0);
         var props = new D2D1_RENDER_TARGET_PROPERTIES { dpiX = 96f, dpiY = 96f };
         var hprops = new D2D1_HWND_RENDER_TARGET_PROPERTIES
         {
@@ -143,6 +151,9 @@ internal sealed unsafe class Overlay : IDisposable
             case BtnKind.Custom: s.Color = s.CustomColor; break;
             case BtnKind.Pick: return After.PickColor;
             case BtnKind.Size: s.Size = b.Size; break;
+            case BtnKind.Append: return After.Append;
+            case BtnKind.Keep: Waiting = null; break;
+            case BtnKind.Drop: return After.DropPieces;
             case BtnKind.Undo: Undo(); break;
             case BtnKind.Save: return After.Save;
             case BtnKind.Copy: return After.Copy;
@@ -154,6 +165,13 @@ internal sealed unsafe class Overlay : IDisposable
 
     public After MouseDown(Settings s, int x, int y)
     {
+        if (Waiting is not null)
+        {
+            foreach (var (r, b) in buttons)
+                if (r.Contains(x, y))
+                    return ClickButton(b, s);
+            return After.Nothing;
+        }
         if (Editing is not { } area)
         {
             anchor = (x, y);
@@ -278,6 +296,15 @@ internal sealed unsafe class Overlay : IDisposable
             CommitText();
             return After.Nothing;
         }
+        if (Waiting is not null)
+        {
+            if (vk == VIRTUAL_KEY.VK_RETURN)
+            {
+                Waiting = null;
+                Redraw();
+            }
+            return vk == VIRTUAL_KEY.VK_DELETE ? After.DropPieces : After.Nothing;
+        }
         if (ctrl)
         {
             switch ((char)vk)
@@ -302,6 +329,7 @@ internal sealed unsafe class Overlay : IDisposable
             case 'F': tool = Tool.Free; break;
             case 'T': tool = Tool.Text; break;
             case 'B': s.BorderOn = !s.BorderOn; break;
+            case 'N': return After.Append;
             default: return After.Nothing;
         }
         Redraw();
@@ -324,11 +352,21 @@ internal sealed unsafe class Overlay : IDisposable
         Redraw();
     }
 
-    public bool OverToolbar(int x, int y) => Editing is not null && buttons.Exists(b => b.Rect.Contains(x, y));
+    public bool OverToolbar(int x, int y) => (Editing is not null || Waiting is not null) && buttons.Exists(b => b.Rect.Contains(x, y));
 
     private void LayoutToolbar(Settings s)
     {
         buttons.Clear();
+        if (Waiting is not null)
+        {
+            // Banner at the cursor: the text row on top, the two answers below.
+            var bx = Math.Clamp(start.X - BANNER_W / 2, 0, Math.Max(Cap.W - BANNER_W, 0));
+            var by = Math.Clamp(start.Y - BAR_H / 2, 0, Math.Max(Cap.H - BAR_H, 0));
+            var ry = by + 5 + ROW_H;
+            buttons.Add((new Rc(bx + 4, ry, bx + 4 + 180, ry + ROW_H), new Btn(BtnKind.Keep)));
+            buttons.Add((new Rc(bx + 4 + 184, ry, bx + 4 + 184 + 150, ry + ROW_H), new Btn(BtnKind.Drop)));
+            return;
+        }
         if (Editing is not { } area)
             return;
         // Two rows on the left; Save and Copy span both rows on the right, Copy in the far corner.
@@ -336,7 +374,7 @@ internal sealed unsafe class Overlay : IDisposable
         var top = new List<(int W, Btn? B)>();
         foreach (var t in new[] { Tool.Pixelate, Tool.Rect, Tool.Fill, Tool.Line, Tool.Arrow, Tool.Free, Tool.Text })
             top.Add((46, new Btn(BtnKind.Tool, Tool: t)));
-        var topRight = new List<(int W, Btn? B)> { (44, new Btn(BtnKind.Undo)), (28, new Btn(BtnKind.Close)) };
+        var topRight = new List<(int W, Btn? B)> { (56, new Btn(BtnKind.Append)), (44, new Btn(BtnKind.Undo)), (28, new Btn(BtnKind.Close)) };
         var bottom = new List<(int W, Btn? B)>();
         foreach (var c in Palette)
             bottom.Add((22, new Btn(BtnKind.Color, Color: c)));
@@ -424,10 +462,11 @@ internal sealed unsafe class Overlay : IDisposable
                 {
                     var ty = r.T >= 22 ? t - 20f : b + 4f;
                     sb->SetColor(Gfx.ColorF(0x202020, 0.85f));
-                    var bg = Gfx.RectF(l, ty, l + 90f, ty + 18f);
+                    var size = Pending > 0 ? $"{r.W} × {r.H}  piece {Pending + 1}" : $"{r.W} × {r.H}";
+                    var bg = Gfx.RectF(l, ty, l + (Pending > 0 ? 150f : 90f), ty + 18f);
                     rt->FillRectangle(&bg, brush);
                     sb->SetColor(Gfx.ColorF(0xFFFFFF, 1f));
-                    Text($"{r.W} × {r.H}", Gfx.RectF(l + 4f, ty, l + 200f, ty + 18f), brush);
+                    Text(size, Gfx.RectF(l + 4f, ty, l + 200f, ty + 18f), brush);
                 }
             }
             PaintToolbar(sb, s);
@@ -445,6 +484,30 @@ internal sealed unsafe class Overlay : IDisposable
             return;
         var rt = Rt;
         var brush = (ID2D1Brush*)sb;
+        if (Waiting is { } question)
+        {
+            var (k, d) = (buttons[0].Rect, buttons[1].Rect);
+            sb->SetColor(Gfx.ColorF(0x202020, 0.94f));
+            var panel = Gfx.RectF(k.L - 4, k.T - 2 - ROW_H - 2, k.L - 4 + BANNER_W, k.B + 3);
+            rt->FillRectangle(&panel, brush);
+            sb->SetColor(Gfx.ColorF(s.AccentColor, 1f));
+            rt->DrawRectangle(&panel, brush, 1f, null);
+            sb->SetColor(Gfx.ColorF(0xFFFFFF, 1f));
+            label->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            Text(question, Gfx.RectF(k.L + 4, k.T - 2 - ROW_H, panel.right - 4, k.T - 2), brush);
+            label->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            foreach (var (r, text, color) in new[] { (k, "Append below (Enter)", s.AccentColor), (d, "Start new (Del)", 0x2B2B2Bu) })
+            {
+                var f = Gfx.RcF(r);
+                sb->SetColor(Gfx.ColorF(color, 1f));
+                rt->FillRectangle(&f, brush);
+                sb->SetColor(Gfx.ColorF(0xFFFFFF, 1f));
+                Text(text, f, brush);
+            }
+            label->SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING);
+            label->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            return;
+        }
         var (first, last) = (buttons[0].Rect, buttons[^1].Rect);
         sb->SetColor(Gfx.ColorF(0x202020, 0.94f));
         var bar = Gfx.RectF(first.L - 4, first.T - 3, last.R + 4, last.B + 3);
@@ -491,6 +554,7 @@ internal sealed unsafe class Overlay : IDisposable
                 BtnKind.Border => "Border",
                 BtnKind.Pick => "…",
                 BtnKind.Size => b.Size switch { 0 => "S", 1 => "M", _ => "L" },
+                BtnKind.Append => "Append",
                 BtnKind.Undo => "Undo",
                 BtnKind.Save => "Save",
                 BtnKind.Copy => "Copy",
@@ -525,10 +589,11 @@ internal sealed unsafe class Overlay : IDisposable
         BtnKind.Custom => "Custom colour",
         BtnKind.Pick => "Choose the custom colour",
         BtnKind.Size => b.Size switch { 0 => "Small", 1 => "Medium", _ => "Large" } + " line and text size",
+        BtnKind.Append => "Append (N): keep this piece, capture the next one below it with the hotkey",
         BtnKind.Undo => "Undo (Ctrl+Z), redo (Ctrl+Y)",
         BtnKind.Save => "Save as PNG (Ctrl+S)",
         BtnKind.Copy => "Copy to the clipboard (Enter, Ctrl+C)",
-        _ => "Close (Esc). Right click: select the area again",
+        _ => "Close (Esc), dropping appended pieces too. Right click: select the area again",
     };
 
     private void PaintTip(ID2D1SolidColorBrush* sb, string tip, Rc btn, D2D_RECT_F bar)
@@ -546,12 +611,6 @@ internal sealed unsafe class Overlay : IDisposable
         label->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
     }
 
-    /// <summary>Final image: selection, steps and border.</summary>
-    public (int W, int H, byte[] Px)? Compose(Gfx gfx, Settings s)
-    {
-        if (Editing is not { } area)
-            return null;
-        var border = s.BorderOn ? (int)s.BorderWidth : 0;
-        return gfx.Compose(Cap, Ops, area, border, s.Color);
-    }
+    /// <summary>This piece of the final image: selection and steps; the border is added around all pieces.</summary>
+    public (int W, int H, byte[] Px)? Compose(Gfx gfx) => Editing is { } area ? gfx.Compose(Cap, Ops, area, 0, 0) : null;
 }
