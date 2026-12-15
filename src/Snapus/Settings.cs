@@ -27,11 +27,13 @@ internal sealed record Settings
     public int Size { get; set; } = 1;
     public bool BorderOn { get; set; }
     public uint BorderWidth { get; set; } = 2;
+    /// <summary>Gap colour right of a narrower appended piece (0xRRGGBB); null: the piece's edge colour.</summary>
+    public uint? AppendFill { get; set; }
 
     public bool Equals(Settings? other) =>
         other is not null && Hotkey == other.Hotkey && LastFolder == other.LastFolder && Color == other.Color
         && CustomColor == other.CustomColor && AccentColor == other.AccentColor && CustomColors.SequenceEqual(other.CustomColors) && Size == other.Size
-        && BorderOn == other.BorderOn && BorderWidth == other.BorderWidth;
+        && BorderOn == other.BorderOn && BorderWidth == other.BorderWidth && AppendFill == other.AppendFill;
 
     public override int GetHashCode() => HashCode.Combine(Hotkey, LastFolder, Color, Size, BorderOn, BorderWidth);
 
@@ -75,6 +77,7 @@ internal sealed record Settings
                     break;
                 case "size" when int.TryParse(v, out var n) && n is >= 1 and <= 3: s.Size = n - 1; break;
                 case "border": s.BorderOn = ParseBool(v) ?? s.BorderOn; break;
+                case "appendfill": s.AppendFill = ParseColor(v); break;
                 case "borderwidth" when uint.TryParse(v, out var w) && w is >= 1 and <= 64: s.BorderWidth = w; break;
             }
         }
@@ -96,6 +99,8 @@ internal sealed record Settings
         sb.Append(CultureInfo.InvariantCulture, $"Size={Size + 1}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Border={(BorderOn ? 1 : 0)}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"BorderWidth={BorderWidth}\r\n");
+        sb.Append("; Append: colour right of a narrower piece; auto takes the colour of the piece's right edge.\r\n");
+        sb.Append(CultureInfo.InvariantCulture, $"AppendFill={(AppendFill is { } f ? $"#{f:X6}" : "auto")}\r\n");
         return sb.ToString();
     }
 

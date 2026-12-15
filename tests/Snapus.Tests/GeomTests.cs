@@ -78,9 +78,9 @@ public sealed class GeomTests
     [Fact]
     [Trait("Category", "Unit")]
     [Trait("Area", "Append")]
-    public void Stack_PutsPiecesBelowLeftAlignedWithWhiteGapAndBorder()
+    public void Stack_PutsPiecesBelowLeftAlignedWithFillGapAndBorder()
     {
-        var (w, h, px) = Geom.Stack([Solid(4, 2, 10, 20, 30), Solid(2, 3, 40, 50, 60)], 1, 0xAABBCC);
+        var (w, h, px) = Geom.Stack([Solid(4, 2, 10, 20, 30), Solid(2, 3, 40, 50, 60)], 1, 0xAABBCC, 0xFFFFFF);
         byte[] Pixel(int x, int y) => px.AsSpan((y * w + x) * 4, 4).ToArray();
 
         (w, h).Should().Be((6, 7));
@@ -102,6 +102,34 @@ public sealed class GeomTests
         var piece = Solid(3, 2, 1, 2, 3);
         piece.Px[5] = 99;
 
-        Geom.Stack([piece], 0, 0).Px.Should().Equal(piece.Px);
+        Geom.Stack([piece], 0, 0, null).Px.Should().Equal(piece.Px);
     }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Append")]
+    public void Stack_WithoutFill_PadsWithTheNarrowerPiecesEdgeColour()
+    {
+        // Dark piece whose right column is mostly 0x202020 with one light pixel: the gap takes the dark colour, not white.
+        var dark = Solid(2, 3, 0x20, 0x20, 0x20);
+        dark.Px[(0 * 2 + 1) * 4] = 0xF0;
+        var (w, _, px) = Geom.Stack([Solid(5, 1, 1, 2, 3), dark], 2, 0xAABBCC, null);
+        byte[] Pixel(int x, int y) => px.AsSpan((y * w + x) * 4, 4).ToArray();
+
+        Pixel(2 + 4, 2 + 2).Should().Equal(0x20, 0x20, 0x20, 255);
+        Pixel(0, 0).Should().Equal(new byte[] { 0xCC, 0xBB, 0xAA, 255 }, "the border keeps its own colour");
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Append")]
+    public void EdgeColor_TakesTheMostFrequentColourOfTheRightColumn()
+    {
+        var piece = Solid(3, 4, 0x10, 0x20, 0x30);
+        piece.Px[(1 * 3 + 2) * 4] = 0xFF;
+        piece.Px[(0 * 3 + 0) * 4 + 1] = 0x99;
+
+        Geom.EdgeColor(3, 4, piece.Px).Should().Be(0x302010u);
+    }
+
 }

@@ -150,7 +150,7 @@ internal static unsafe class Program
         overlay.CommitText();
         if (overlay.Compose(gfx) is not { } piece)
             return null;
-        var (w, h, px) = Geom.Stack([.. pieces, piece], settings.BorderOn ? (int)settings.BorderWidth : 0, settings.Color);
+        var (w, h, px) = Geom.Stack([.. pieces, piece], settings.BorderOn ? (int)settings.BorderWidth : 0, settings.Color, settings.AppendFill);
         return (w, h, px, gfx.EncodePng(w, h, px));
     }
 
@@ -429,7 +429,7 @@ internal static unsafe class Program
         ops.Add(g.MakePatch(cap, ops, hide, 12345));
         var top = g.Compose(cap, ops, area, 0, 0);
         var below = g.Compose(cap, [], new Rc(area.L, area.T, area.L + w / 2, area.T + h / 3), 0, 0);
-        var (fw, fh, px) = Geom.Stack([top, below], 4, 0xE53935);
+        var (fw, fh, px) = Geom.Stack([top, below], 4, 0xE53935, null);
         File.WriteAllBytes(output, g.EncodePng(fw, fh, px));
     }
 

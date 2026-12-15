@@ -37,7 +37,7 @@ Some keyboards (for example Logitech MX Keys S) send Win+Shift+S from their scre
 
 Toolbar: a colour swatch sets the drawing colour, which the border uses too. **…** opens the system colour dialog. **S / M / L** set the line width and text size.
 
-**Append** (N) keeps the marked-up piece and closes the overlay. Scroll or switch windows, press the hotkey again and select the next piece: Copy or Save gives one image with the pieces stacked top to bottom, left-aligned, narrower pieces padded with white, and the border around the whole. The tray tooltip shows how many pieces are waiting. The next capture first asks whether to append below them (Enter) or start a new image (Del); Esc or Close drops all of them.
+**Append** (N) keeps the marked-up piece and closes the overlay. Scroll or switch windows, press the hotkey again and select the next piece: Copy or Save gives one image with the pieces stacked top to bottom, left-aligned, the space right of a narrower piece filled with the colour of that piece's right edge (dark for a dark-mode screen; see `AppendFill`), and the border around the whole. The tray tooltip shows how many pieces are waiting. The next capture first asks whether to append below them (Enter) or start a new image (Del); Esc or Close drops all of them.
 
 The raw capture never reaches the clipboard: only the edited image does, and only when you confirm.
 
@@ -54,6 +54,7 @@ The raw capture never reaches the clipboard: only the edited image does, and onl
 | `CustomColors` | `#FFFFFF,...` | The 16 custom colours of the colour dialog |
 | `Size` | `2` | Line width and text size: 1, 2 or 3 |
 | `Border`, `BorderWidth` | `1`, `2` | Border on/off, width in pixels; the border takes the drawing colour |
+| `AppendFill` | `auto` | Append: colour of the space right of a narrower piece. `auto`, an absent or commented-out key, or an invalid value takes the most frequent colour of the piece's right-most pixel column (the border is not part of the piece); `#RRGGBB`, for example `#FFFFFF`, always uses that colour |
 
 The tray menu also has **Start with Windows** (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
 

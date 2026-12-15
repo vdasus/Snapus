@@ -146,4 +146,28 @@ public sealed class SettingsTests
     {
         Settings.ParseHotkey(text).Should().BeNull();
     }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Settings")]
+    [InlineData("", null)]
+    [InlineData(";AppendFill=#000000", null)]
+    [InlineData("AppendFill=auto", null)]
+    [InlineData("AppendFill=#1E1E1E", 0x1E1E1Eu)]
+    public void Parse_AppendFill_IsAutoUnlessAColourIsSet(string ini, uint? expected)
+    {
+        Settings.Parse(ini).AppendFill.Should().Be(expected);
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Settings")]
+    public void ToIni_AppendFill_RoundTrips()
+    {
+        var s = new Settings { AppendFill = 0x000000 };
+
+        s.ToIni().Should().Contain("AppendFill=#000000");
+        Settings.Parse(s.ToIni()).Should().Be(s);
+        new Settings().ToIni().Should().Contain("AppendFill=auto");
+    }
 }
