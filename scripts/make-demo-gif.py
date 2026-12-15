@@ -1,4 +1,4 @@
-# Renders docs/demo.gif: a drawn mock-up of a Snapus capture (select, pixelate, arrow, text, border, copy).
+# Renders docs/demo.gif: a drawn mock-up of a Snapus capture (select, pixelate, arrow, text, border, append, copy).
 # The frames imitate the overlay and toolbar of src/Snapus/Overlay.cs; they are not a screen recording.
 # Run: uv run --no-project --with Pillow python scripts/make-demo-gif.py [out.gif]
 import math, os, random, sys
@@ -87,7 +87,7 @@ BAR_H = 3 + ROW_H + 2 + ROW_H + 3
 def toolbar(d, sel, tool, border, pressed=None):
     """Mirrors Overlay.LayoutToolbar: two rows on the left, tall Save and Copy on the right."""
     top = [(46, ("tool", t)) for t in TOOLS]
-    top_right = [(44, ("btn", "Undo")), (28, ("btn", "✕"))]
+    top_right = [(56, ("btn", "Append")), (44, ("btn", "Undo")), (28, ("btn", "✕"))]
     bottom = [(22, ("color", c)) for c in PALETTE] + [(22, ("color", 0x808080)), (24, ("btn", "…")), (8, None)]
     bottom += [(24, ("size", s)) for s in "SML"] + [(8, None), (54, ("border", None))]
     width = lambda items: sum(w + 2 for w, _ in items)
@@ -132,7 +132,21 @@ def toolbar(d, sel, tool, border, pressed=None):
     button([tall, y + 3, tall + 51, y + BAR_H - 4], ("btn", "Save"))
     button([tall + 54, y + 3, tall + 105, y + BAR_H - 4], ("btn", "Copy"))
 
-def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed=None, caption="", cursor=None):
+BANNER_W = 420
+
+def banner(d, at, pressed=False):
+    """Mirrors the Overlay banner for waiting pieces: question on top, Append below and Start new."""
+    bx = min(max(at[0] - BANNER_W // 2, 0), W - BANNER_W)
+    by = min(max(at[1] - BAR_H // 2, 0), H - BAR_H)
+    d.rectangle([bx, by, bx + BANNER_W, by + BAR_H], fill=DARK, outline=BLUE)
+    d.text((bx + 8, by + 3 + ROW_H / 2), "1 appended piece(s) waiting since 10:42", font=UI, fill="white", anchor="lm")
+    ry = by + 5 + ROW_H
+    for x, w, text, color in ((bx + 4, 180, "Append below (Enter)", BLUE if pressed else (0x1A, 0x6F, 0xC0)),
+                              (bx + 188, 150, "Start new (Del)", (0x2B, 0x2B, 0x2B))):
+        d.rectangle([x, ry, x + w - 1, ry + ROW_H - 1], fill=color)
+        d.text((x + w / 2, ry + ROW_H / 2), text, font=UI, fill="white", anchor="mm")
+
+def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed=None, caption="", cursor=None, ask=None):
     im = base.copy()
     if sel:
         sel = [min(sel[0], sel[2]), min(sel[1], sel[3]), max(sel[0], sel[2]), max(sel[1], sel[3])]
@@ -150,10 +164,13 @@ def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed
             d.rectangle([sel[0] - 1, sel[1] - 1, sel[2], sel[3]], outline=BLUE, width=1)
         if sizing:
             ty = sel[1] - 20 if sel[1] >= 22 else sel[3] + 4
-            d.rectangle([sel[0], ty, sel[0] + 90, ty + 18], fill=DARK)
-            d.text((sel[0] + 4, ty + 2), f"{sel[2] - sel[0]} × {sel[3] - sel[1]}", font=UI, fill="white")
+            label = f"{sel[2] - sel[0]} × {sel[3] - sel[1]}" + (f"  piece {sizing}" if sizing is not True else "")
+            d.rectangle([sel[0], ty, sel[0] + (150 if sizing is not True else 90), ty + 18], fill=DARK)
+            d.text((sel[0] + 4, ty + 2), label, font=UI, fill="white")
         elif tool is not None or pressed:
             toolbar(d, sel, tool, border, pressed)
+    if ask:
+        banner(d, *ask)
     if cursor:
         cx, cy = cursor
         for c, w in (((0, 0, 0), 3), ((255, 255, 255), 1)):
@@ -216,19 +233,37 @@ def main(path):
     add(frame(base, sel, ops, tool="Text", caption="T: text"), 600)
 
     add(frame(base, sel, ops, tool="Text", border=True, caption="B: border"), 1000)
-    add(frame(base, sel, ops, tool="Text", border=True, pressed="Copy",
+    add(frame(base, sel, ops, tool="Text", border=True, pressed="Append",
+              caption="N: append, keep this piece and capture the next one"), 1200)
+
+    # Second piece: the hotkey again, the banner about the waiting piece, then the help box.
+    at = (700, 300)
+    add(frame(base, caption="PrintScreen again: the waiting piece is shown", cursor=at, ask=(at,)), 1400)
+    add(frame(base, caption="Enter: append below, Del: start a new image", cursor=at, ask=(at, True)), 800)
+    a2, b2 = (650, 82), (880, 250)
+    for i in range(1, 11):
+        t = ease(i / 10)
+        p = (int(a2[0] + (b2[0] - a2[0]) * t), int(a2[1] + (b2[1] - a2[1]) * t))
+        add(frame(base, sel=(*a2, *p), sizing=2, caption="Drag over the next area", cursor=p), 50)
+    sel2 = (*a2, *b2)
+    add(frame(base, sel2, (), tool="Text", border=True, pressed="Copy",
               caption="Enter or Ctrl+C: copy to the clipboard, Ctrl+S: save PNG"), 1200)
 
-    # The result as it lands in the clipboard.
-    inner = base.crop(sel)
+    # The result as it lands in the clipboard: pieces stacked, left-aligned, white gap, one border.
+    first, second = base.crop(sel), base.crop(sel2)
     for op in ops:
-        op(inner, sel)
-    res = Image.new("RGB", (inner.width + 6, inner.height + 6), RED)
-    res.paste(inner, (3, 3))
+        op(first, sel)
+    stack = Image.new("RGB", (max(first.width, second.width), first.height + second.height), "white")
+    stack.paste(first, (0, 0))
+    stack.paste(second, (0, first.height))
+    res = Image.new("RGB", (stack.width + 6, stack.height + 6), RED)
+    res.paste(stack, (3, 3))
+    k = min(1, (H - 24) / res.height)
+    res = res.resize((int(res.width * k), int(res.height * k)), Image.LANCZOS)
     out = Image.new("RGB", (W, H + CAP_H), (24, 24, 24))
     out.paste(Image.new("RGB", (W, H), (0xEE, 0xEE, 0xEE)), (0, 0))
     out.paste(res, ((W - res.width) // 2, (H - res.height) // 2))
-    ImageDraw.Draw(out).text((W / 2, H + CAP_H / 2), "Only the edited image reaches the clipboard",
+    ImageDraw.Draw(out).text((W / 2, H + CAP_H / 2), "One image, pieces stacked; only the edited image reaches the clipboard",
                              font=CAPF, fill=(235, 235, 235), anchor="mm")
     add(out, 2600)
 
