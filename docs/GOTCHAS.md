@@ -23,3 +23,7 @@
 ## Screenshot key opens Snipping Tool, Snapus shows no warning
 
 **Cause:** keyboards such as Logitech MX Keys S send Win+Shift+S from the screenshot key, not `VK_SNAPSHOT`; Windows reserves that combination, so Snapus never sees the key and its PrintScreen registration still succeeds. **Fix:** press Fn with the key, remap it to PrintScreen in Logi Options+, or set another `Hotkey` (for example `Ctrl+Shift+F12`).
+
+## Test: OpenClipboard on another thread succeeds although the clipboard is held
+
+**Cause:** a thread that opens the clipboard with `OpenClipboard(NULL)` does not block other threads of the same process. **Fix:** in the holding thread, create a window and call `OpenClipboard(hwnd)`; see `SysTests`.

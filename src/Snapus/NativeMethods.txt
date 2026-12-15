@@ -28,6 +28,7 @@ GetModuleHandle
 GetSystemMetrics
 GetWindowRect
 GlobalAlloc
+GlobalFree
 GlobalLock
 GlobalUnlock
 InvalidateRect

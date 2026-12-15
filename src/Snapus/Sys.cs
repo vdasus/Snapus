@@ -31,8 +31,8 @@ internal static unsafe class Sys
         return new HANDLE((nint)h.Value);
     }
 
-    /// <summary>Put the image on the clipboard as CF_DIB (bottom-up 32-bit) and as "PNG".</summary>
-    public static void SetClipboard(HWND owner, int w, int h, byte[] bgra, byte[] png)
+    /// <summary>Put the image on the clipboard as CF_DIB (bottom-up 32-bit) and as "PNG"; false when the clipboard stays busy or refuses the data.</summary>
+    public static bool SetClipboard(HWND owner, int w, int h, byte[] bgra, byte[] png)
     {
         var header = new BITMAPINFOHEADER
         {
@@ -55,12 +55,18 @@ internal static unsafe class Sys
         for (var i = 0; i < 10 && !(opened = PInvoke.OpenClipboard(owner)); i++)
             Thread.Sleep(30);
         if (!opened)
-            return;
+            return false;
         try
         {
-            PInvoke.EmptyClipboard();
-            PInvoke.SetClipboardData(CF_DIB, GlobalFrom(dib));
-            PInvoke.SetClipboardData(PInvoke.RegisterClipboardFormat("PNG"), GlobalFrom(png));
+            // The clipboard owns the memory only when SetClipboardData succeeds.
+            static bool Put(uint format, HANDLE data)
+            {
+                if (!PInvoke.SetClipboardData(format, data).IsNull)
+                    return true;
+                PInvoke.GlobalFree(new HGLOBAL((void*)data.Value));
+                return false;
+            }
+            return PInvoke.EmptyClipboard() && Put(CF_DIB, GlobalFrom(dib)) && Put(PInvoke.RegisterClipboardFormat("PNG"), GlobalFrom(png));
         }
         finally
         {
