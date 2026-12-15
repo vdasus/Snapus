@@ -170,4 +170,15 @@ public sealed class SettingsTests
         Settings.Parse(s.ToIni()).Should().Be(s);
         new Settings().ToIni().Should().Contain("AppendFill=auto");
     }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Settings")]
+    public void ToIni_ExamplesAreCommentedOut()
+    {
+        var ini = new Settings().ToIni();
+
+        ini.Split("\r\n").Should().Contain(";AppendFill=#FFFFFF").And.Contain(";Hotkey=Ctrl+Shift+S");
+        Settings.Parse(ini).Should().Be(new Settings());
+    }
 }

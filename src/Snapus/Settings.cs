@@ -90,7 +90,9 @@ internal sealed record Settings
         sb.Append("[Snapus]\r\n");
         sb.Append("; Modifiers Ctrl, Alt, Shift, Win joined with +; key PrintScreen, Pause, F1-F24, A-Z or 0-9.\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Hotkey={Hotkey}\r\n");
+        sb.Append(";Hotkey=Ctrl+Shift+S\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"LastFolder={LastFolder}\r\n");
+        sb.Append(";LastFolder=C:\\Users\\Public\\Pictures\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Color=#{Color:X6}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"CustomColor=#{CustomColor:X6}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"AccentColor=#{AccentColor:X6}\r\n");
@@ -98,9 +100,11 @@ internal sealed record Settings
         sb.Append("; Line width and text size: 1, 2 or 3.\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Size={Size + 1}\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"Border={(BorderOn ? 1 : 0)}\r\n");
+        sb.Append(";Border=1\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"BorderWidth={BorderWidth}\r\n");
         sb.Append("; Append: colour right of a narrower piece; auto takes the colour of the piece's right edge.\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"AppendFill={(AppendFill is { } f ? $"#{f:X6}" : "auto")}\r\n");
+        sb.Append(";AppendFill=#FFFFFF\r\n");
         return sb.ToString();
     }
 
