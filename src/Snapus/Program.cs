@@ -76,7 +76,8 @@ internal static unsafe class Program
     private static void SaveSettings()
     {
         // Unchanged settings are not written: edits made to the file since the last load stay.
-        if (ini is null || (settings.Equals(saved) && File.Exists(ini)))
+        // An empty file (left by the writability probe in IniPath) still gets the defaults.
+        if (ini is null || (settings.Equals(saved) && new FileInfo(ini) is { Exists: true, Length: > 0 }))
             return;
         try
         {

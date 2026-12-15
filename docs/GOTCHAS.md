@@ -27,3 +27,7 @@
 ## Test: OpenClipboard on another thread succeeds although the clipboard is held
 
 **Cause:** a thread that opens the clipboard with `OpenClipboard(NULL)` does not block other threads of the same process. **Fix:** in the holding thread, create a window and call `OpenClipboard(hwnd)`; see `SysTests`.
+
+## Snapus.ini created on first start but left empty
+
+**Cause:** `IniPath` checks that the exe folder is writable by opening `Snapus.ini` with `FileMode.Append`, which creates an empty file; `SaveSettings` then saw an existing file with unchanged settings and skipped the write. **Fix:** `SaveSettings` skips only when the file exists and is not empty (`new FileInfo(ini) is { Exists: true, Length: > 0 }`).
