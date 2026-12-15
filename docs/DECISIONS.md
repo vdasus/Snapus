@@ -90,7 +90,7 @@ The toolbar has two rows: tools, Undo and Close on top; colours, size and Border
 
 ## 2026-12-11 Snapus.ini keeps hand edits
 
-Snapus writes `Snapus.ini` only when its own settings changed, and merges the values into the existing file: comments, commented-out keys and unknown lines stay; missing keys are appended. **Why:** a full rewrite on exit dropped the user's comments and any edit made after the last capture. Rejected: rewriting the whole file from `ToIni()`.
+Snapus writes `Snapus.ini` only when its own settings changed, and merges only the changed values into the existing file: comments, commented-out keys, unknown lines and values the file got elsewhere stay; missing keys are appended. A file that cannot be read keeps the settings of the last good read instead of the defaults. **Why:** a full rewrite on exit dropped the user's comments and any edit made after the last capture. Rejected: rewriting the whole file from `ToIni()`.
 
 ## 2026-12-12 Release 1.0.0 and the Release-As footer
 

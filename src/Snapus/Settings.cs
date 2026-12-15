@@ -101,9 +101,10 @@ internal sealed record Settings
 
     /// <summary>
     /// <see cref="ToIni"/> merged into an existing file: known keys get the current values in place,
-    /// comments and unknown lines stay, keys the file lacks are appended.
+    /// comments and unknown lines stay, keys the file lacks are appended. With <paramref name="loaded"/>,
+    /// only keys whose value differs from it are rewritten, so values the file got elsewhere stay.
     /// </summary>
-    public string MergeInto(string existing)
+    public string MergeInto(string existing, Settings? loaded = null)
     {
         if (existing.Trim().Length == 0)
             return ToIni();
@@ -113,13 +114,16 @@ internal sealed record Settings
             var eq = t.IndexOf('=');
             return t.Length == 0 || t[0] is ';' or '#' or '[' || eq < 0 ? null : t[..eq].Trim().ToLowerInvariant();
         }
-        var fresh = ToIni().Split("\r\n").Where(l => Key(l) is not null).ToDictionary(l => Key(l)!);
+        static Dictionary<string, string> Lines(Settings s) => s.ToIni().Split("\r\n").Where(l => Key(l) is not null).ToDictionary(l => Key(l)!);
+        var fresh = Lines(this);
+        var old = loaded is null ? null : Lines(loaded);
         var used = new HashSet<string>();
         var lines = existing.Replace("\r\n", "\n").TrimEnd('\n').Split('\n').ToList();
         for (var i = 0; i < lines.Count; i++)
             if (Key(lines[i]) is { } k && fresh.TryGetValue(k, out var line))
             {
-                lines[i] = line;
+                if (old is null || old[k] != line)
+                    lines[i] = line;
                 used.Add(k);
             }
         lines.AddRange(fresh.Where(f => !used.Contains(f.Key)).Select(f => f.Value));

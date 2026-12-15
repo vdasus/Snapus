@@ -63,9 +63,10 @@ internal static unsafe class Program
         {
             settings = Settings.Parse(ini is null || !File.Exists(ini) ? "" : File.ReadAllText(ini));
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            settings = new Settings();
+            // Locked or unreadable for a moment: keep the last settings rather than defaults.
+            return;
         }
         saved = Copy(settings);
     }
@@ -80,7 +81,7 @@ internal static unsafe class Program
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ini)!);
-            File.WriteAllText(ini, settings.MergeInto(File.Exists(ini) ? File.ReadAllText(ini) : ""));
+            File.WriteAllText(ini, settings.MergeInto(File.Exists(ini) ? File.ReadAllText(ini) : "", saved));
             saved = Copy(settings);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -180,7 +181,12 @@ internal static unsafe class Program
                 CloseOverlay();
                 break;
             case After.Copy when FinalImage() is var (w, h, px, png):
-                Sys.SetClipboard(main, w, h, px, png);
+                if (!Sys.SetClipboard(main, w, h, px, png))
+                {
+                    // Keep the overlay: closing would lose the edited image.
+                    PInvoke.MessageBox(overlay!.Hwnd, "The clipboard is busy. Try again.", "Snapus", MESSAGEBOX_STYLE.MB_ICONWARNING);
+                    return;
+                }
                 CloseOverlay();
                 break;
             case After.Save when FinalImage() is var (w, h, px, png) && overlay is { } o:

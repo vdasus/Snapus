@@ -71,6 +71,22 @@ public sealed class SettingsTests
 
     [Fact]
     [Trait("Category", "Unit")]
+    [Trait("Category", "DataIntegrity")]
+    [Trait("Area", "Settings")]
+    public void MergeInto_WithLoaded_RewritesOnlyChangedKeys()
+    {
+        // The file could not be read, so the loaded settings are defaults; then the user picks a colour.
+        var loaded = new Settings();
+        var s = new Settings { Color = 0x43A047 };
+
+        var text = s.MergeInto("[Snapus]\r\nHotkey=Ctrl+F12\r\nColor=#000000\r\nAccentColor=#2E7D32\r\n", loaded);
+
+        text.Split("\r\n").Take(4).Should().Equal("[Snapus]", "Hotkey=Ctrl+F12", "Color=#43A047", "AccentColor=#2E7D32");
+        text.Should().Contain("Size=2", "keys the file lacks are still appended");
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
     [Trait("Area", "Settings")]
     public void MergeInto_EmptyFileGivesFullIni()
     {
