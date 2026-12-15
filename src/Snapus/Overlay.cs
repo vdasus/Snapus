@@ -296,6 +296,9 @@ internal sealed unsafe class Overlay : IDisposable
             CommitText();
             return After.Nothing;
         }
+        // Mid-drag the last op is unfinished: undo would break the drag, export would show a pixelation as a grey veil.
+        if (drawing)
+            return After.Nothing;
         if (Waiting is not null)
         {
             if (vk == VIRTUAL_KEY.VK_RETURN)
