@@ -33,6 +33,11 @@
     <PackageReference Include="Optionus" Version="0.10.0" />
   </ItemGroup>
 
+  <!-- Load statically imported DLLs from System32 only, not from the exe folder (often Downloads). -->
+  <ItemGroup>
+    <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
+  </ItemGroup>
+
   <!-- The version as a compile-time constant: no reflection in the AOT exe. -->
   <Target Name="WriteBuildInfo" BeforeTargets="CoreCompile">
     <WriteLinesToFile File="$(IntermediateOutputPath)BuildInfo.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"

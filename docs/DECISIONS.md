@@ -107,3 +107,11 @@ The space right of a narrower appended piece takes the most frequent colour of t
 ## 2026-12-15 Banner and toolbar stay on one monitor
 
 The Append question banner is centred on the cursor and kept inside the monitor under it; the toolbar is kept inside the monitor under the bottom edge of the selection (`MonitorFromPoint`, nearest monitor in a gap). **Why:** clamping to the virtual screen rectangle could put them in a dead zone between monitors of different size or split them across two screens.
+
+## 2026-12-29 Release in a separate CI job
+
+The `build` job runs with `contents: read`; a `release` job without any build step downloads the artifact and holds the `contents: write` token. **Why:** third-party NuGet code runs during the build and could reach a write token used later in the same job.
+
+## 2026-12-29 Static imports load from System32 only
+
+The exe is linked with `/DEPENDENTLOADFLAG:0x800`. **Why:** a portable exe often runs from Downloads, where a planted `bcrypt.dll` would otherwise load instead of the system one.
