@@ -53,19 +53,9 @@ internal sealed unsafe class Overlay : IDisposable
         Cap = cap;
         PInvoke.GetCursorPos(out var cur);
         start = (cur.X - cap.X0, cur.Y - cap.Y0);
-        var props = new D2D1_RENDER_TARGET_PROPERTIES { dpiX = 96f, dpiY = 96f };
-        var hprops = new D2D1_HWND_RENDER_TARGET_PROPERTIES
-        {
-            hwnd = hwnd,
-            pixelSize = new D2D_SIZE_U { width = (uint)cap.W, height = (uint)cap.H },
-            presentOptions = D2D1_PRESENT_OPTIONS.D2D1_PRESENT_OPTIONS_NONE,
-        };
-        ID2D1HwndRenderTarget* rt;
-        gfx.D2d->CreateHwndRenderTarget(&props, &hprops, &rt);
-        hrt = rt;
         try
         {
-            shot = Gfx.Bitmap(Rt, cap.Px, cap.W, new Rc(0, 0, cap.W, cap.H));
+            CreateTarget(gfx);
             label = gfx.TextFormat(13f);
         }
         catch
@@ -75,14 +65,46 @@ internal sealed unsafe class Overlay : IDisposable
         }
     }
 
-    public void Dispose()
+    private void CreateTarget(Gfx gfx)
     {
-        Gfx.Release(label);
+        var props = new D2D1_RENDER_TARGET_PROPERTIES { dpiX = 96f, dpiY = 96f };
+        var hprops = new D2D1_HWND_RENDER_TARGET_PROPERTIES
+        {
+            hwnd = Hwnd,
+            pixelSize = new D2D_SIZE_U { width = (uint)Cap.W, height = (uint)Cap.H },
+            presentOptions = D2D1_PRESENT_OPTIONS.D2D1_PRESENT_OPTIONS_NONE,
+        };
+        ID2D1HwndRenderTarget* rt;
+        gfx.D2d->CreateHwndRenderTarget(&props, &hprops, &rt);
+        hrt = rt;
+        shot = Gfx.Bitmap(Rt, Cap.Px, Cap.W, new Rc(0, 0, Cap.W, Cap.H));
+    }
+
+    private void ReleaseTarget()
+    {
         Gfx.Release(shot);
         Gfx.Release(hrt);
-        label = null;
         shot = null;
         hrt = null;
+    }
+
+    public void Dispose()
+    {
+        ReleaseTarget();
+        Gfx.Release(label);
+        label = null;
+    }
+
+    /// <summary>After a graphics device loss (driver reset) the target stays dead: replace it and repaint. True when replaced.</summary>
+    internal bool RecoverTarget(Gfx gfx, HRESULT endDraw)
+    {
+        const int D2DERR_RECREATE_TARGET = unchecked((int)0x8899000C);
+        if (endDraw.Value != D2DERR_RECREATE_TARGET)
+            return false;
+        ReleaseTarget();
+        CreateTarget(gfx);
+        Redraw();
+        return true;
     }
 
     private static bool KeyDown(VIRTUAL_KEY vk) => PInvoke.GetKeyState((int)vk) < 0;
@@ -289,7 +311,8 @@ internal sealed unsafe class Overlay : IDisposable
 
     public After Key(VIRTUAL_KEY vk, Settings s)
     {
-        var ctrl = KeyDown(VIRTUAL_KEY.VK_CONTROL);
+        // AltGr is reported as Ctrl+Alt and types letters (Polish AltGr+C, S, Z): not a shortcut.
+        var ctrl = KeyDown(VIRTUAL_KEY.VK_CONTROL) && !KeyDown(VIRTUAL_KEY.VK_MENU);
         if (vk == VIRTUAL_KEY.VK_ESCAPE)
         {
             if (!typing)
@@ -490,7 +513,7 @@ internal sealed unsafe class Overlay : IDisposable
         {
             Gfx.Release(sb);
         }
-        rt->EndDraw(null, null);
+        RecoverTarget(gfx, rt->EndDraw(null, null));
     }
 
     private void PaintToolbar(ID2D1SolidColorBrush* sb, Settings s)

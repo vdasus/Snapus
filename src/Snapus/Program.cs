@@ -15,8 +15,8 @@ internal static unsafe class Program
     /// <summary>Release builds get the version from CI (next SemVer from the commits); local builds are marked -dev.</summary>
     public const string VERSION = BuildInfo.VERSION;
 
-    private const string MAIN_CLASS = "SnapusMain";
-    private const string OVERLAY_CLASS = "SnapusOverlay";
+    internal const string MAIN_CLASS = "SnapusMain";
+    internal const string OVERLAY_CLASS = "SnapusOverlay";
     private const uint WM_APP_CAPTURE = PInvoke.WM_APP + 2;
     private const int HOTKEY_ID = 1;
     private const uint CMD_CAPTURE = 1;
@@ -24,7 +24,7 @@ internal static unsafe class Program
     private const uint CMD_AUTOSTART = 3;
     private const uint CMD_EXIT = 4;
 
-    private static Gfx gfx = null!;
+    internal static Gfx gfx = null!;
     private static HWND main;
     private static string? ini;
     private static Settings settings = new();
@@ -32,7 +32,7 @@ internal static unsafe class Program
     private static string? registeredHotkey;
     /// <summary>Shown in the tray tooltip and menu, so a failed hotkey is visible even when notifications are off.</summary>
     public static string HotkeyStatus { get; private set; } = "";
-    private static Overlay? overlay;
+    internal static Overlay? overlay;
     /// <summary>Pieces kept by Append, top to bottom; the next capture goes below them.</summary>
     private static readonly List<(int W, int H, byte[] Px)> pieces = [];
     public static int Pending => pieces.Count;
@@ -204,7 +204,8 @@ internal static unsafe class Program
                     return;
                 }
                 settings.LastFolder = Path.GetDirectoryName(path) ?? settings.LastFolder;
-                Sys.SetClipboard(main, w, h, px, png);
+                if (!Sys.SetClipboard(main, w, h, px, png))
+                    PInvoke.MessageBox(o.Hwnd, "The file is saved, but the clipboard is busy: the image was not copied.", "Snapus", MESSAGEBOX_STYLE.MB_ICONWARNING);
                 CloseOverlay();
                 break;
             case After.Append when overlay is { } o:
@@ -238,7 +239,7 @@ internal static unsafe class Program
     private static (int X, int Y) Xy(LPARAM l) => ((short)(l.Value & 0xFFFF), (short)((l.Value >> 16) & 0xFFFF));
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static LRESULT OverlayProc(HWND hwnd, uint msg, WPARAM wp, LPARAM lp)
+    internal static LRESULT OverlayProc(HWND hwnd, uint msg, WPARAM wp, LPARAM lp)
     {
         try
         {
@@ -247,17 +248,24 @@ internal static unsafe class Program
             switch (msg)
             {
                 case PInvoke.WM_PAINT:
-                    o.Paint(gfx, settings);
+                    // Validate first: a repaint requested by Paint must survive.
                     PInvoke.ValidateRect(hwnd, (RECT?)null);
+                    o.Paint(gfx, settings);
                     return default;
                 case PInvoke.WM_LBUTTONDOWN:
                     {
+                        // A drag still open here lost its button-up (Win+L, Ctrl+Alt+Del): finish it first.
+                        o.MouseUp(gfx);
                         var (x, y) = Xy(lp);
                         RunAfter(o.MouseDown(settings, x, y));
                         return default;
                     }
                 case PInvoke.WM_MOUSEMOVE:
                     {
+                        const uint MK_LBUTTON = 1;
+                        // As above: end the drag where the button was last down, before the pointer moves on.
+                        if ((wp.Value & MK_LBUTTON) == 0)
+                            o.MouseUp(gfx);
                         var (x, y) = Xy(lp);
                         o.MouseMove(x, y);
                         return default;
@@ -284,6 +292,10 @@ internal static unsafe class Program
                     }
                 case PInvoke.WM_ERASEBKGND:
                     return new LRESULT(1);
+                case PInvoke.WM_CLOSE:
+                    // Alt+F4: the default destroys the window but leaves the overlay set, which blocks every later capture.
+                    RunAfter(After.Close);
+                    return default;
             }
             return PInvoke.DefWindowProc(hwnd, msg, wp, lp);
         }
@@ -335,10 +347,15 @@ internal static unsafe class Program
                 Sys.SetAutostart(!auto);
                 break;
             case CMD_EXIT:
-                Sys.TrayRemove(hwnd);
-                PInvoke.PostQuitMessage(0);
+                Exit(hwnd);
                 break;
         }
+    }
+
+    private static void Exit(HWND hwnd)
+    {
+        Sys.TrayRemove(hwnd);
+        PInvoke.PostQuitMessage(0);
     }
 
     private static void Capture()
@@ -354,7 +371,7 @@ internal static unsafe class Program
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static LRESULT MainProc(HWND hwnd, uint msg, WPARAM wp, LPARAM lp)
+    internal static LRESULT MainProc(HWND hwnd, uint msg, WPARAM wp, LPARAM lp)
     {
         try
         {
@@ -374,6 +391,9 @@ internal static unsafe class Program
                             break;
                     }
                     return default;
+                case PInvoke.WM_CLOSE:
+                    Exit(hwnd);
+                    return default;
             }
             if (msg == taskbarCreated && msg != 0)
             {
@@ -389,7 +409,7 @@ internal static unsafe class Program
         }
     }
 
-    private static void RegisterClass(string name, delegate* unmanaged[Stdcall]<HWND, uint, WPARAM, LPARAM, LRESULT> proc)
+    internal static void RegisterClass(string name, delegate* unmanaged[Stdcall]<HWND, uint, WPARAM, LPARAM, LRESULT> proc)
     {
         fixed (char* n = name)
         {

@@ -31,3 +31,15 @@
 ## Snapus.ini created on first start but left empty
 
 **Cause:** `IniPath` checks that the exe folder is writable by opening `Snapus.ini` with `FileMode.Append`, which creates an empty file; `SaveSettings` then saw an existing file with unchanged settings and skipped the write. **Fix:** `SaveSettings` skips only when the file exists and is not empty (`new FileInfo(ini) is { Exists: true, Length: > 0 }`).
+
+## AltGr+C, S or Z while typing text copies, saves or undoes
+
+**Cause:** Windows reports AltGr as Ctrl+Alt, so `GetKeyState(VK_CONTROL)` is down while a Polish layout types ć, ś or ż. **Fix:** treat Ctrl as a shortcut modifier only when `VK_MENU` is up; see `Overlay.Key`.
+
+## Hotkey does nothing after Alt+F4 on the overlay
+
+**Cause:** `DefWindowProc` answers `WM_CLOSE` with `DestroyWindow`, so the window goes but `Program.overlay` stays set and `StartCapture` returns at once. On the main window it leaves a process without a window that holds the single-instance mutex. **Fix:** both window procedures handle `WM_CLOSE` themselves.
+
+## Pixelated area is exported as a grey veil
+
+**Cause:** the button-up never arrives when the desktop switches during the drag (Win+L, Ctrl+Alt+Del), so the step stays a `PixelDragOp`. **Fix:** `OverlayProc` ends the drag on the first mouse move without `MK_LBUTTON` or on the next button-down.
