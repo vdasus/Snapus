@@ -186,11 +186,11 @@ public sealed class SettingsTests
     [Trait("Category", "Unit")]
     [Trait("Area", "Settings")]
     [InlineData("Toolbar=icons", true)]
-    [InlineData("Toolbar=Icons", true)]
+    [InlineData("Toolbar=Text", false)]
     [InlineData("Toolbar=text", false)]
-    [InlineData("Toolbar=nope", false)]
-    [InlineData("", false)]
-    public void Parse_Toolbar_IsTextUnlessIconsAreSet(string ini, bool icons)
+    [InlineData("Toolbar=nope", true)]
+    [InlineData("", true)]
+    public void Parse_Toolbar_IsIconsUnlessTextIsSet(string ini, bool icons)
     {
         var s = Settings.Parse(ini);
 

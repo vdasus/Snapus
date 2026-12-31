@@ -1,6 +1,7 @@
-# Renders docs/demo.gif: a drawn mock-up of a Snapus capture (select, pixelate, arrow, text, border, append, copy).
+# Renders docs/demo.gif, a drawn mock-up of a Snapus capture (select, pixelate, arrow, text, border, append, copy),
+# and docs/demo-icons.gif, the default toolbar with icons; demo.gif shows Toolbar=text. Two files: in one loop the toolbars look like steps of one capture.
 # The frames imitate the overlay and toolbar of src/Snapus/Overlay.cs; they are not a screen recording.
-# Run: uv run --no-project --with Pillow python scripts/make-demo-gif.py [out.gif]
+# Run: uv run --no-project --with Pillow python scripts/make-demo-gif.py [out-dir]
 import math, os, random, sys
 from PIL import Image, ImageDraw, ImageFont
 
@@ -81,13 +82,46 @@ def arrow(d, a, b, width, color):
     d.polygon([b, (bx + px, by + py), (bx - px, by - py)], fill=color)
 
 TOOLS = ["Pixel", "Rect", "Fill", "Line", "Arrow", "Free", "Text"]
-ROW_H = 28
+HINTS = {"Pixel": "Pixelate (P): hides text such as card numbers", "Arrow": "Arrow (A)", "Free": "Freeform (F)",
+         "Undo": "Undo (Ctrl+Z), redo (Ctrl+Y)"}
+ROW_H, ICON_ROW_H = 28, 32
 BAR_H = 3 + ROW_H + 2 + ROW_H + 3
 
-def toolbar(d, sel, tool, border, pressed=None):
+def icon(d, name, cx, cy, back):
+    """Mirrors Overlay.Icon; drawn 4x larger and scaled down for smooth edges."""
+    k, n = 4, 26
+    im = Image.new("RGB", (n * k, n * k), back)
+    g = ImageDraw.Draw(im)
+    P = lambda x, y: ((n / 2 + x) * k, (n / 2 + y) * k)
+    if name == "Pixel":
+        for i in range(9):
+            x, y = i % 3 * 6 - 9, i // 3 * 6 - 9
+            g.rectangle([P(x, y), P(x + 6, y + 6)], fill="white" if i % 2 == 0 else (128, 128, 128))
+    elif name == "Rect":
+        g.rectangle([P(-10, -8), P(10, 8)], outline="white", width=2 * k)
+    elif name == "Fill":
+        g.rectangle([P(-10, -8), P(10, 8)], fill="white")
+    elif name == "Line":
+        g.line([P(-8, 8), P(8, -8)], fill="white", width=2 * k)
+    elif name == "Arrow":
+        g.line([P(-8, 8), P(4, -4)], fill="white", width=2 * k)
+        g.polygon([P(9, -9), P(4.8, 3.7), P(-3.7, -4.8)], fill="white")
+    elif name == "Free":
+        g.line([P(i / 4 - 10, 6 * math.sin(i * math.pi / 20)) for i in range(81)], fill="white", width=2 * k, joint="curve")
+    elif name == "Text":
+        g.text(P(0, 0), "T", font=font(["segoeuib.ttf", "DejaVuSans-Bold.ttf"], 19 * k), fill="white", anchor="mm")
+    else:  # Undo
+        g.line([P(6 * math.cos(a), 6 * math.sin(a) + 1) for a in (math.pi * (1 + i / 40) for i in range(57))],
+               fill="white", width=2 * k, joint="curve")
+        g.polygon([P(-6, 6), P(-10, -2), P(-2, -2)], fill="white")
+    d._image.paste(im.resize((n, n), Image.LANCZOS), (round(cx - n / 2), round(cy - n / 2)))
+
+def toolbar(d, sel, tool, border, pressed=None, icons=False, hover=None):
     """Mirrors Overlay.LayoutToolbar: two rows on the left, tall Append, Save and Copy on the right."""
-    top = [(46, ("tool", t)) for t in TOOLS]
-    top_right = [(28, ("btn", "✕")), (44, ("btn", "Undo"))]
+    row_h = ICON_ROW_H if icons else ROW_H
+    bar_h = 3 + row_h + 2 + row_h + 3
+    top = [(42 if icons else 46, ("tool", t)) for t in TOOLS]
+    top_right = [(28, ("btn", "✕")), (42 if icons else 44, ("btn", "Undo"))]
     bottom = [(22, ("color", c)) for c in PALETTE] + [(22, ("color", 0x808080)), (24, ("btn", "…")), (8, None)]
     bottom += [(24, ("size", s)) for s in "SML"] + [(8, None), (54, ("border", None))]
     width = lambda items: sum(w + 2 for w, _ in items)
@@ -95,11 +129,13 @@ def toolbar(d, sel, tool, border, pressed=None):
     total = left + 10 + 58 + 2 * (52 + 2) + 4
     bw = 3 if border else 0
     y = sel[3] + bw + 8
-    if y + BAR_H > H:
-        y = sel[1] - bw - 8 - BAR_H
+    if y + bar_h > H:
+        y = sel[1] - bw - 8 - bar_h
     x0 = min(max(sel[0], 0), max(W - total, 0)) + 4
     tall = x0 + left + 8
-    d.rectangle([x0 - 4, y, tall + 164 + 4, y + BAR_H], fill=DARK)
+    d.rectangle([x0 - 4, y, tall + 164 + 4, y + bar_h], fill=DARK)
+
+    pointer = []
 
     def button(r, it):
         kind, v = it
@@ -117,20 +153,33 @@ def toolbar(d, sel, tool, border, pressed=None):
             d.line([(cx - 4, cy - 4), (cx + 4, cy + 4)], fill="white", width=1)
             d.line([(cx - 4, cy + 4), (cx + 4, cy - 4)], fill="white", width=1)
             return
+        if icons and (kind == "tool" or v == "Undo"):
+            icon(d, v, cx, cy, BLUE if active else DARK)
+        if hover and v == hover:
+            hint = HINTS[v]
+            hw = d.textlength(hint, font=UI) + 12
+            d.rectangle([r[0], y - 24, r[0] + hw, y - 2], fill=DARK)
+            d.text((r[0] + 6, y - 13), hint, font=UI, fill="white", anchor="lm")
+            pointer.extend((cx + 6, cy + 4))
+        if icons and (kind == "tool" or v == "Undo"):
+            return
         label = {"tool": v, "border": "Border", "size": v, "btn": v}[kind]
         d.text((cx, cy), label, font=UI, fill="white", anchor="mm")
 
     def row(items, x, ty):
         for w, it in items:
             if it:
-                button([x, ty, x + w - 1, ty + ROW_H - 1], it)
+                button([x, ty, x + w - 1, ty + row_h - 1], it)
             x += w + 2
 
     row(top, x0, y + 3)
     row(top_right, x0 + left - width(top_right), y + 3)
-    row(bottom, x0, y + 5 + ROW_H)
+    row(bottom, x0, y + 5 + row_h)
     for x, w, name in ((0, 56, "Append"), (58, 52, "Save"), (112, 52, "Copy")):
-        button([tall + x, y + 3, tall + x + w - 1, y + BAR_H - 4], ("btn", name))
+        button([tall + x, y + 3, tall + x + w - 1, y + bar_h - 4], ("btn", name))
+    if pointer:
+        px, py = pointer
+        d.polygon([(px, py), (px, py + 16), (px + 4, py + 12), (px + 11, py + 11)], fill="white", outline="black")
 
 BANNER_W = 420
 
@@ -146,7 +195,7 @@ def banner(d, at, pressed=False):
         d.rectangle([x, ry, x + w - 1, ry + ROW_H - 1], fill=color)
         d.text((x + w / 2, ry + ROW_H / 2), text, font=UI, fill="white", anchor="mm")
 
-def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed=None, caption="", cursor=None, ask=None):
+def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed=None, caption="", cursor=None, ask=None, icons=False, hover=None):
     im = base.copy()
     if sel:
         sel = [min(sel[0], sel[2]), min(sel[1], sel[3]), max(sel[0], sel[2]), max(sel[1], sel[3])]
@@ -168,7 +217,7 @@ def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed
             d.rectangle([sel[0], ty, sel[0] + (150 if sizing is not True else 90), ty + 18], fill=DARK)
             d.text((sel[0] + 4, ty + 2), label, font=UI, fill="white")
         elif tool is not None or pressed:
-            toolbar(d, sel, tool, border, pressed)
+            toolbar(d, sel, tool, border, pressed, icons, hover)
     if ask:
         banner(d, *ask)
     if cursor:
@@ -183,7 +232,12 @@ def frame(base, sel=None, ops=(), tool=None, border=False, sizing=False, pressed
 
 def ease(t): return 1 - (1 - t) ** 3
 
-def main(path):
+def save(path, frames, durations):
+    pal = frames[len(frames) // 2].quantize(colors=128, method=Image.Quantize.MEDIANCUT)
+    q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
+    q[0].save(path, save_all=True, append_images=q[1:], duration=durations, loop=0, optimize=True, disposal=1)
+
+def main(folder):
     base = desktop()
     frames, durations = [], []
     def add(im, ms):
@@ -267,9 +321,13 @@ def main(path):
                              font=CAPF, fill=(235, 235, 235), anchor="mm")
     add(out, 2600)
 
-    pal = frames[len(frames) // 2].quantize(colors=128, method=Image.Quantize.MEDIANCUT)
-    q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
-    q[0].save(path, save_all=True, append_images=q[1:], duration=durations, loop=0, optimize=True, disposal=1)
+    save(os.path.join(folder, "demo.gif"), frames, durations)
+
+    frames, durations = [], []
+    for name, ms in ((None, 1200), ("Pixel", 1300), ("Arrow", 1000), ("Free", 1000), ("Undo", 1300)):
+        add(frame(base, sel, ops, tool="Arrow", icons=True, hover=name,
+                  caption="Point at a button: the hint shows its name and key"), ms)
+    save(os.path.join(folder, "demo-icons.gif"), frames, durations)
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "docs", "demo.gif"))
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "docs"))
