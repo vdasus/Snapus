@@ -30,10 +30,14 @@ internal sealed record Settings
     /// <summary>Gap colour right of a narrower appended piece (0xRRGGBB); null: the piece's edge colour.</summary>
     public uint? AppendFill { get; set; }
 
+    /// <summary>Icons instead of words on the tool and Undo buttons.</summary>
+    public bool ToolbarIcons { get; set; }
+
     public bool Equals(Settings? other) =>
         other is not null && Hotkey == other.Hotkey && LastFolder == other.LastFolder && Color == other.Color
         && CustomColor == other.CustomColor && AccentColor == other.AccentColor && CustomColors.SequenceEqual(other.CustomColors) && Size == other.Size
-        && BorderOn == other.BorderOn && BorderWidth == other.BorderWidth && AppendFill == other.AppendFill;
+        && BorderOn == other.BorderOn && BorderWidth == other.BorderWidth && AppendFill == other.AppendFill
+        && ToolbarIcons == other.ToolbarIcons;
 
     public override int GetHashCode() => HashCode.Combine(Hotkey, LastFolder, Color, Size, BorderOn, BorderWidth);
 
@@ -77,6 +81,7 @@ internal sealed record Settings
                     break;
                 case "size" when int.TryParse(v, out var n) && n is >= 1 and <= 3: s.Size = n - 1; break;
                 case "border": s.BorderOn = ParseBool(v) ?? s.BorderOn; break;
+                case "toolbar": s.ToolbarIcons = v.Equals("icons", StringComparison.OrdinalIgnoreCase); break;
                 case "appendfill": s.AppendFill = ParseColor(v); break;
                 case "borderwidth" when uint.TryParse(v, out var w) && w is >= 1 and <= 64: s.BorderWidth = w; break;
             }
@@ -105,6 +110,9 @@ internal sealed record Settings
         sb.Append("; Append: colour right of a narrower piece; auto takes the colour of the piece's right edge.\r\n");
         sb.Append(CultureInfo.InvariantCulture, $"AppendFill={(AppendFill is { } f ? $"#{f:X6}" : "auto")}\r\n");
         sb.Append(";AppendFill=#FFFFFF\r\n");
+        sb.Append("; Toolbar buttons: text or icons.\r\n");
+        sb.Append(CultureInfo.InvariantCulture, $"Toolbar={(ToolbarIcons ? "icons" : "text")}\r\n");
+        sb.Append(";Toolbar=icons\r\n");
         return sb.ToString();
     }
 

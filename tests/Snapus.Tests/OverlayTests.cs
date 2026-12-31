@@ -28,8 +28,8 @@ public sealed unsafe partial class OverlayTests
         Program.RegisterClass(Program.OVERLAY_CLASS, &Program.OverlayProc);
     }
 
-    /// <summary>Runs <paramref name="body"/> with an overlay over a 200x200 grey capture, on an STA thread as the app does.</summary>
-    private static void WithOverlay(Action<Gfx, Overlay> body, string windowClass = "STATIC")
+    /// <summary>Runs <paramref name="body"/> with an overlay over a grey capture, on an STA thread as the app does.</summary>
+    private static void WithOverlay(Action<Gfx, Overlay> body, string windowClass = "STATIC", int w = 200, int h = 200)
     {
         Exception? error = null;
         var thread = new Thread(() =>
@@ -40,9 +40,9 @@ public sealed unsafe partial class OverlayTests
                 using var gfx = new Gfx();
                 var hwnd = PInvoke.CreateWindowEx(0, windowClass, "SnapusTest", WINDOW_STYLE.WS_POPUP, 0, 0, 200, 200, HWND.Null, null, null, null);
                 hwnd.IsNull.Should().BeFalse();
-                var px = new byte[200 * 200 * 4];
+                var px = new byte[w * h * 4];
                 px.AsSpan().Fill(0x80);
-                using var overlay = new Overlay(gfx, hwnd, new Capture(0, 0, 200, 200, px));
+                using var overlay = new Overlay(gfx, hwnd, new Capture(0, 0, w, h, px));
                 try
                 {
                     body(gfx, overlay);
@@ -243,5 +243,88 @@ public sealed unsafe partial class OverlayTests
             MSG msg;
             PeekMessage(&msg, 0, PInvoke.WM_QUIT, PInvoke.WM_QUIT, 1).Should().BeTrue("without a window the process would only block new starts");
         }, Program.MAIN_CLASS);
+    }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Toolbar")]
+    [InlineData(false, 602, 64)]
+    [InlineData(true, 576, 72)]
+    public void ToolbarButtons_KeepTheBarCompactAndCloseAwayFromAppend(bool icons, int width, int height)
+    {
+        var buttons = Overlay.ToolbarButtons(icons);
+
+        var corner = buttons[^1];
+        corner.Btn.Kind.Should().Be(Overlay.BtnKind.Copy);
+        (corner.Rect.R + 4, corner.Rect.B + 3).Should().Be((width, height));
+        var append = buttons.Single(b => b.Btn.Kind == Overlay.BtnKind.Append).Rect;
+        append.H.Should().Be(corner.Rect.H, "Append spans both rows");
+        var close = buttons.Single(b => b.Btn.Kind == Overlay.BtnKind.Close).Rect;
+        (append.L - close.R).Should().BeGreaterThan(40, "a miss on Append must not drop the pieces");
+    }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Toolbar")]
+    [InlineData(1f)]
+    [InlineData(1.25f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void Hit_LeavesNoGapBetweenNeighbours(float scale)
+    {
+        var buttons = Overlay.ToolbarButtons(false);
+        var (append, save) = (buttons[^3].Rect, buttons[^2].Rect);
+        // A negative origin: a monitor left of the primary one.
+        var (ox, oy) = (-700, 40);
+        var y = oy + (int)(append.T * scale) + 5;
+
+        var kinds = Enumerable.Range((int)(append.L * scale) + 1, (int)((save.R - append.L) * scale) - 2)
+            .Select(x => Overlay.Hit(buttons, (ox, oy), scale, ox + x, y)?.Btn.Kind).ToList();
+
+        kinds.Distinct().Should().Equal(Overlay.BtnKind.Append, Overlay.BtnKind.Save);
+        Overlay.Hit(buttons, (ox, oy), scale, ox - 5, y).Should().BeNull();
+    }
+
+    [Theory]
+    [Trait("Category", "Integration")]
+    [Trait("Area", "Toolbar")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Paint_PlacesTheToolbarOnTheScreen(bool icons)
+    {
+        WithOverlay((gfx, o) =>
+        {
+            var s = new Settings { ToolbarIcons = icons };
+            SelectArea(gfx, o, s);
+
+            o.Paint(gfx, s);
+            var hits = Enumerable.Range(0, 200).Count(x => Enumerable.Range(0, 200).Any(y => o.OverToolbar(x, y)));
+
+            hits.Should().BeGreaterThan(0);
+        });
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    [Trait("Area", "Toolbar")]
+    public void MouseDown_OnAnEmptySpotOfTheToolbar_DoesNotDrawUnderIt()
+    {
+        // The whole primary monitor is selected: no room above or below, the toolbar goes inside.
+        var (w, h) = (PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSCREEN), PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYSCREEN));
+        WithOverlay((gfx, o) =>
+        {
+            var s = new Settings();
+            o.MouseDown(s, 0, 0);
+            o.MouseMove(w, h);
+            o.MouseUp(gfx);
+            o.Paint(gfx, s);
+            var top = Enumerable.Range(0, h).First(y => o.OverToolbar(0, y));
+
+            o.MouseDown(s, 0, top);
+
+            o.Ops.Should().BeEmpty("the bar's corner has no button and must not start a shape");
+            o.MouseDown(s, 20, 20);
+            o.Ops.Should().ContainSingle("a click beside the toolbar still draws");
+        }, w: w, h: h);
     }
 }

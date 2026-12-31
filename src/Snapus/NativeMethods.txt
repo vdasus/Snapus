@@ -21,6 +21,7 @@ EmptyClipboard
 FindWindow
 GetCursorPos
 GetDC
+GetDpiForMonitor
 GetDIBits
 GetKeyState
 GetMessage

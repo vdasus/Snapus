@@ -115,3 +115,7 @@ The `build` job runs with `contents: read`; a `release` job without any build st
 ## 2026-12-29 Static imports load from System32 only
 
 The exe is linked with `/DEPENDENTLOADFLAG:0x800`. **Why:** a portable exe often runs from Downloads, where a planted `bcrypt.dll` would otherwise load instead of the system one.
+
+## 2026-12-31 Larger toolbar targets, text or icons
+
+Append becomes a tall button next to Save and Copy; Close moves to the left of Undo, away from Append. Rows are 28 px high (602 x 64 in all, before 602 x 56). `Toolbar=icons` in `Snapus.ini` replaces the words on the tools and Undo with drawn icons in 32 px rows (576 x 72); the default is `text`. A click in the 2 px gap between buttons goes to the nearest one, a click on an empty spot of the toolbar does nothing, and the toolbar, the Append banner and the size label scale with the DPI of their monitor. This changes the layout of "Toolbar in two rows" above. **Why:** Append was 56 x 24 px in a tight row and hard to hit, a miss could land near Close, which drops all pieces, and at 150% scaling every button was physically a third smaller. Rejected: only raising the rows (Append stays cramped).

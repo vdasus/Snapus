@@ -181,4 +181,20 @@ public sealed class SettingsTests
         ini.Split("\r\n").Should().Contain(";AppendFill=#FFFFFF").And.Contain(";Hotkey=Ctrl+Shift+S");
         Settings.Parse(ini).Should().Be(new Settings());
     }
+
+    [Theory]
+    [Trait("Category", "Unit")]
+    [Trait("Area", "Settings")]
+    [InlineData("Toolbar=icons", true)]
+    [InlineData("Toolbar=Icons", true)]
+    [InlineData("Toolbar=text", false)]
+    [InlineData("Toolbar=nope", false)]
+    [InlineData("", false)]
+    public void Parse_Toolbar_IsTextUnlessIconsAreSet(string ini, bool icons)
+    {
+        var s = Settings.Parse(ini);
+
+        s.ToolbarIcons.Should().Be(icons);
+        Settings.Parse(s.ToIni()).ToolbarIcons.Should().Be(icons);
+    }
 }

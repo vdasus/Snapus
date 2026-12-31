@@ -81,25 +81,25 @@ def arrow(d, a, b, width, color):
     d.polygon([b, (bx + px, by + py), (bx - px, by - py)], fill=color)
 
 TOOLS = ["Pixel", "Rect", "Fill", "Line", "Arrow", "Free", "Text"]
-ROW_H = 24
+ROW_H = 28
 BAR_H = 3 + ROW_H + 2 + ROW_H + 3
 
 def toolbar(d, sel, tool, border, pressed=None):
-    """Mirrors Overlay.LayoutToolbar: two rows on the left, tall Save and Copy on the right."""
+    """Mirrors Overlay.LayoutToolbar: two rows on the left, tall Append, Save and Copy on the right."""
     top = [(46, ("tool", t)) for t in TOOLS]
-    top_right = [(56, ("btn", "Append")), (44, ("btn", "Undo")), (28, ("btn", "✕"))]
+    top_right = [(28, ("btn", "✕")), (44, ("btn", "Undo"))]
     bottom = [(22, ("color", c)) for c in PALETTE] + [(22, ("color", 0x808080)), (24, ("btn", "…")), (8, None)]
     bottom += [(24, ("size", s)) for s in "SML"] + [(8, None), (54, ("border", None))]
     width = lambda items: sum(w + 2 for w, _ in items)
     left = max(width(top) + 10 + width(top_right), width(bottom))
-    total = left + 10 + 2 * (52 + 2) + 4
+    total = left + 10 + 58 + 2 * (52 + 2) + 4
     bw = 3 if border else 0
     y = sel[3] + bw + 8
     if y + BAR_H > H:
         y = sel[1] - bw - 8 - BAR_H
     x0 = min(max(sel[0], 0), max(W - total, 0)) + 4
     tall = x0 + left + 8
-    d.rectangle([x0 - 4, y, tall + 106 + 4, y + BAR_H], fill=DARK)
+    d.rectangle([x0 - 4, y, tall + 164 + 4, y + BAR_H], fill=DARK)
 
     def button(r, it):
         kind, v = it
@@ -110,7 +110,7 @@ def toolbar(d, sel, tool, border, pressed=None):
             return
         active = (kind == "tool" and v == tool) or (kind == "border" and border) or (kind == "size" and v == "M") \
             or (kind == "btn" and v == pressed)
-        if active or v in ("Save", "Copy"):
+        if active or v in ("Append", "Save", "Copy"):
             d.rectangle(r, fill=BLUE if active else (0x2B, 0x2B, 0x2B))
         cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
         if v == "✕":  # drawn: the fallback fonts lack the glyph
@@ -129,8 +129,8 @@ def toolbar(d, sel, tool, border, pressed=None):
     row(top, x0, y + 3)
     row(top_right, x0 + left - width(top_right), y + 3)
     row(bottom, x0, y + 5 + ROW_H)
-    button([tall, y + 3, tall + 51, y + BAR_H - 4], ("btn", "Save"))
-    button([tall + 54, y + 3, tall + 105, y + BAR_H - 4], ("btn", "Copy"))
+    for x, w, name in ((0, 56, "Append"), (58, 52, "Save"), (112, 52, "Copy")):
+        button([tall + x, y + 3, tall + x + w - 1, y + BAR_H - 4], ("btn", name))
 
 BANNER_W = 420
 
